@@ -4,6 +4,12 @@
 
 I'm a computer science undergraduate at **JSS Academy of Technical Education, Bengaluru**. I build full-stack applications, backend systems, and applied AI projects. I'm interested in hackathons and open-source collaboration.
 
+## `$ git contributions --year 2026`
+
+[![2026 contribution skyline for anubhab-cloud, with one building for each day](./assets/contribution-skyline.svg)](https://honzaap.github.io/GithubCity?name=anubhab-cloud&year=2026)
+
+[Explore the 3D contribution city](https://honzaap.github.io/GithubCity?name=anubhab-cloud&year=2026) · [GitHub activity](https://github.com/anubhab-cloud?tab=overview)
+
 ## `$ ls ./featured-projects`
 
 | Project | What it explores |

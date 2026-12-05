@@ -1,0 +1,73 @@
+name: Refresh profile metrics
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/profile-metrics.yml]
+  workflow_dispatch:
+  schedule:
+    - cron: '30 3 * * 1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-metrics
+  cancel-in-progress: false
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+    steps:
+      - name: Terminal overview
+        if: env.METRICS_TOKEN != ''
+        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
+        with:
+          token: ${{ env.METRICS_TOKEN }}
+          committer_branch: main
+          user: anubhab-cloud
+          filename: assets/metrics-terminal.svg
+          template: terminal
+          base: header, activity, repositories
+          config_timezone: Asia/Kolkata
+
+      - name: Isometric calendar and public repository languages
+        if: env.METRICS_TOKEN != ''
+        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
+        with:
+          token: ${{ env.METRICS_TOKEN }}
+          committer_branch: main
+          user: anubhab-cloud
+          filename: assets/metrics-components.svg
+          template: classic
+          base: ''
+          plugin_isocalendar: yes
+          plugin_isocalendar_duration: full-year
+          plugin_languages: yes
+          plugin_languages_limit: 6
+          config_timezone: Asia/Kolkata
+
+      - name: Render Skyline using GitHub City
+        if: '!cancelled()'
+        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6 # v3.34
+        with:
+          token: NOT_NEEDED
+          committer_branch: main
+          user: anubhab-cloud
+          filename: assets/metrics-city.svg
+          template: classic
+          base: ''
+          plugin_skyline: yes
+          plugin_skyline_quality: 0.65
+          plugin_skyline_frames: 8
+          plugins_errors_fatal: yes
+          plugin_skyline_settings: |
+            {
+              "url": "https://honzaap.github.io/GithubCity?name=${login}&year=${year}",
+              "ready": "[...document.querySelectorAll('.display-info span')].some(span => span.innerText.trim() === '${login}')",
+              "wait": 4,
+              "hide": ".github-corner, .footer-link, .buttons-options, .mobile-rotate, .display-info span:first-child"
+            }
