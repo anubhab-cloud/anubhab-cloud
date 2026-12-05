@@ -4,7 +4,53 @@
 
 I'm a computer science undergraduate at **JSS Academy of Technical Education, Bengaluru**. I build full-stack applications, backend systems, and applied AI projects. I'm interested in hackathons and open-source collaboration.
 
-[**Open my portfolio and chat with Loki**](https://anubhab-cloud.github.io/anubhab-cloud/) · Click the 3D Loki avatar in the bottom-right corner to ask about me or my projects.
+## Ask Loki
+
+<img src="./assets/loki-avatar.jpg" width="96" height="96" alt="Loki, the 3D block avatar">
+
+Pick a question to reveal Loki’s answer.
+
+<details>
+<summary>Who is Anubhab?</summary>
+
+Anubhab studies computer science at JSSATE Bengaluru and builds full-stack applications, backend systems, and applied AI projects.
+
+</details>
+
+<details>
+<summary>What is TerraSentinel?</summary>
+
+His geospatial project uses rainfall, terrain, and machine learning to assess landslide risk in Northeast India.
+
+</details>
+
+<details>
+<summary>What else has he built?</summary>
+
+[NurseNest](https://github.com/anubhab-cloud/NurseNest) handles home healthcare workflows, [PlacementHub](https://github.com/anubhab-cloud/PlacementHub) helps students practice coding, and the [LPG Distribution Platform](https://github.com/anubhab-cloud/cyldist-lpg-platform) tracks inventory and deliveries.
+
+</details>
+
+<details>
+<summary>What’s in his tech stack?</summary>
+
+Python, TypeScript, React, Next.js, Node.js, PostgreSQL, Redis, and Docker. For machine learning, he uses tools like scikit-learn and XGBoost.
+
+</details>
+
+<details>
+<summary>How do I contact him?</summary>
+
+You can reach Anubhab on [LinkedIn](https://linkedin.com/in/anubhab-choudhury-a2ab7428a).
+
+</details>
+
+<details>
+<summary>Loki, take a bow.</summary>
+
+*A royal bow, just this once.*
+
+</details>
 
 ## `$ ls ./featured-projects`
 
