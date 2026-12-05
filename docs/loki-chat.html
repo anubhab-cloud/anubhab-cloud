@@ -50,6 +50,8 @@
             scrollbar-width: none;
         }
     </style>
+<script>if (new URLSearchParams(location.search).has('avatar')) document.documentElement.classList.add('avatar-only');</script>
+<style>.avatar-only body > :not(#canvas-container):not(script) { display:none !important; }</style>
 </head>
 <body class="text-slate-100 antialiased selection:bg-emerald-500 selection:text-white">
 

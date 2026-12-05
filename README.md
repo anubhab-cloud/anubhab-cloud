@@ -4,7 +4,7 @@
 
 I'm a computer science undergraduate at **JSS Academy of Technical Education, Bengaluru**. I build full-stack applications, backend systems, and applied AI projects. I'm interested in hackathons and open-source collaboration.
 
-[**Chat with Loki**](https://anubhab-cloud.github.io/anubhab-cloud/loki-chat.html) · Ask the animated 3D avatar about TerraSentinel, my other projects, or my tech stack.
+[**Open my portfolio and chat with Loki**](https://anubhab-cloud.github.io/anubhab-cloud/) · Click the 3D Loki avatar in the bottom-right corner to ask about me or my projects.
 
 ## `$ ls ./featured-projects`
 

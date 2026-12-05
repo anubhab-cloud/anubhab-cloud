@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anubhab Choudhury | Portfolio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1117;color:#e6edf3;font:16px/1.55 system-ui,sans-serif}main{max-width:840px;margin:auto;padding:56px 20px 144px}h1,h2,a{font-family:ui-monospace,monospace}h1{font-size:clamp(1.7rem,6vw,2.7rem);margin:0 0 10px}h2{margin:34px 0 10px;font-size:1.25rem}a{color:#ff9097}p{margin:0 0 16px;color:#bac6d3}picture,img{display:block;width:100%;height:auto;margin-top:24px}ul{padding-left:22px}li{margin:7px 0}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #f7cd75;outline-offset:3px}
+#loki{position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:grid;justify-items:end;gap:10px}#avatar-launcher{position:relative;width:84px;height:84px;border:1px solid #ab8a4e;border-radius:50%;overflow:hidden;background:#202630;box-shadow:0 8px 36px #0009;transition:transform .2s}#avatar-launcher:hover{transform:translateY(-4px)}#avatar-launcher iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}#avatar-launcher span{color:#f7cd75}
+#launcher-label{position:absolute;right:94px;bottom:24px;background:#171e27;border:1px solid #485366;border-radius:8px;padding:5px 10px;white-space:nowrap;font-weight:650;color:#f7cd75}
+#panel{background:#151c26;border:1px solid #5d5138;border-radius:16px;width:min(350px,calc(100vw - 24px));height:min(398px,calc(100dvh - 114px));overflow:hidden;box-shadow:0 14px 42px #0009;display:flex;flex-direction:column}#panel[hidden],#launcher-label[hidden]{display:none}#panel header{display:flex;justify-content:space-between;align-items:center;background:#202630;padding:9px 13px;color:#f7cd75}#close{background:none;border:0;color:#fff;font-size:1.4rem;padding:0 7px}#messages{overflow:auto;flex:1;padding:12px;display:flex;flex-direction:column;gap:8px}.bubble{margin:0;align-self:start;background:#242f3e;color:#e6edf3;border-radius:10px;padding:8px 10px;max-width:94%;overflow-wrap:anywhere}.bubble.user{align-self:end;background:#354130}
+#prompts{padding:0 12px;display:flex;gap:6px;flex-wrap:wrap}#prompts button{color:#f7cd75;background:#242a31;border:1px solid #596273;border-radius:20px;padding:3px 9px;font-size:.875rem}form{display:flex;padding:10px 12px;gap:6px}input{flex:1;min-width:0;background:#0d1117;color:#fff;border:1px solid #687384;border-radius:8px;padding:7px}form button{color:#161b22;background:#f7cd75;border:0;border-radius:8px;padding:7px 10px;font-weight:650}
+@media(prefers-reduced-motion:reduce){#avatar-launcher{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Anubhab Choudhury</h1>
+<p>Computer science undergraduate at JSSATE Bengaluru. I build full-stack software, backend systems, and applied AI projects.</p>
+<nav aria-label="Profile links"><a href="https://github.com/anubhab-cloud">GitHub</a> · <a href="https://linkedin.com/in/anubhab-choudhury-a2ab7428a">LinkedIn</a></nav>
+<img src="./assets/face-ascii.svg" width="800" height="410" alt="ASCII portrait of Anubhab in front of a stone church, alongside a terminal profile card">
+<h2>$ ls ./featured-projects</h2>
+<ul>
+<li>TerraSentinel · Geospatial landslide risk monitoring</li>
+<li><a href="https://github.com/anubhab-cloud/NurseNest">NurseNest</a> · Home healthcare workflows</li>
+<li><a href="https://github.com/anubhab-cloud/cyldist-lpg-platform">LPG Distribution Platform</a> · Inventory and delivery tracking</li>
+<li><a href="https://github.com/anubhab-cloud/PlacementHub">PlacementHub</a> · Coding practice and AI-assisted learning</li>
+<li><a href="https://github.com/anubhab-cloud/spam-detection-ai">Spam Detection AI</a> · Text classification</li>
+</ul>
+</main>
+<aside id="loki" aria-label="Loki chat widget">
+<section id="panel" aria-labelledby="chat-title" hidden>
+<header><strong id="chat-title">Ask Loki about Anubhab</strong><button id="close" type="button" aria-label="Close chat">×</button></header>
+<div id="messages" role="log" aria-label="Chat messages"><p class="bubble">Greetings. Ask me about Anubhab's work, projects, or tech stack.</p></div>
+<div id="prompts"><button type="button">TerraSentinel</button><button type="button">Tech stack</button><button type="button">Take a bow</button></div>
+<form><input id="question" aria-label="Your question" placeholder="Ask about Anubhab…" maxlength="280" required><button type="submit">Send</button></form>
+</section>
+<span id="launcher-label" aria-hidden="true">Ask Loki</span>
+<button id="avatar-launcher" type="button" aria-label="Chat with Loki" aria-controls="panel" aria-expanded="false"><span>Loki</span></button>
+</aside>
+<script>
+        function getReply(userMessage) {
+            const message = userMessage.trim().toLowerCase();
+            if (!message) return;
+
+            const topics = [
+                [/terra|landslide|postgis|xgboost/, "TerraSentinel uses rainfall, terrain and geospatial data to assess landslide risk in Northeast India."],
+                [/nurse|healthcare/, "NurseNest explores home healthcare booking, appointments and role-based workflows."],
+                [/lpg|inventory|delivery/, "The LPG Distribution Platform covers inventory and delivery tracking, with Redis and Docker."],
+                [/placement|coding practice/, "PlacementHub is a coding practice platform with code execution and AI-assisted learning."],
+                [/spam|classification/, "Spam Detection AI is a text classifier with a Streamlit interface."],
+                [/stack|skills|tools|language/, "Anubhab works with Python, TypeScript, React, Next.js, PostgreSQL and Docker."],
+                [/anubhab|study|education|college|bengaluru/, "Anubhab studies computer science at JSSATE Bengaluru and builds full-stack, backend and applied AI projects."],
+                [/github|linkedin|contact|hire/, "Find Anubhab's GitHub and LinkedIn through the profile link below."],
+                [/project|portfolio/, "Ask me about TerraSentinel, NurseNest, the LPG platform, PlacementHub or Spam Detection AI."]
+            ];
+            const topic = topics.find(([pattern]) => pattern.test(message));
+            return topic ? {text: topic[1], mood: "PROUD"}
+                : /wave|hello|^hi$/.test(message)
+                    ? {text: "Greetings. Ask me what Anubhab builds or tell me to take a bow.", mood: "SMUG"}
+                    : /bow/.test(message)
+                        ? {text: "A royal bow, just this once.", mood: "BOW"}
+                        : {text: "Try asking about Anubhab, his projects, his tech stack, or how to get in touch.", mood: "SMUG"};
+        }
+const launcher = document.querySelector('#avatar-launcher');
+const panel = document.querySelector('#panel');
+const label = document.querySelector('#launcher-label');
+const input = document.querySelector('#question');
+const messages = document.querySelector('#messages');
+const avatar = document.createElement('iframe');
+avatar.title = 'Animated 3D Loki';
+avatar.tabIndex = -1;
+avatar.setAttribute('aria-hidden', 'true');
+avatar.src = './loki-chat.html?avatar';
+launcher.before(avatar);
+avatar.style.cssText = 'position:absolute;bottom:1px;right:1px;width:82px;height:82px;border:0;border-radius:50%;z-index:1;pointer-events:none';
+
+function setOpen(open) {
+  panel.hidden = !open;
+  label.hidden = open;
+  launcher.setAttribute('aria-expanded', String(open));
+  if (open) {
+    avatar.contentWindow?.triggerEmote?.('BOW');
+    input.focus();
+  } else {
+    launcher.focus();
+  }
+}
+
+function send(question) {
+  question = question.trim();
+  if (!question) return;
+  const reply = getReply(question);
+  for (const [text, className] of [[question, 'bubble user'], [reply.text, 'bubble']]) {
+    const message = document.createElement('p');
+    message.className = className;
+    message.textContent = text;
+    messages.append(message);
+  }
+  avatar.contentWindow?.triggerEmote?.(reply.mood);
+  messages.scrollTop = messages.scrollHeight;
+  input.value = '';
+  input.focus();
+}
+
+launcher.addEventListener('click', () => setOpen(panel.hidden));
+document.querySelector('#close').addEventListener('click', () => setOpen(false));
+document.querySelector('#loki').addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !panel.hidden) setOpen(false);
+});
+document.querySelector('form').addEventListener('submit', event => {
+  event.preventDefault();
+  send(input.value);
+});
+for (const prompt of document.querySelectorAll('#prompts button')) {
+  prompt.addEventListener('click', () => send(prompt.textContent));
+}
+</script>
+</body>
+</html>
