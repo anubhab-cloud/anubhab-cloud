@@ -22,6 +22,10 @@ I'm a computer science undergraduate at **JSS Academy of Technical Education, Be
 
 > Project status and implementation details are documented in each repository. Some projects are works in progress.
 
+## `$ gh repo list --visibility public`
+
+![Top primary languages across anubhab-cloud’s public repositories](./assets/repository-languages.svg)
+
 ## `$ cat ./toolkit`
 
 | Area | Tools |

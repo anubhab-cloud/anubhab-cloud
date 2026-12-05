@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" width="800" height="240" role="img" aria-labelledby="title desc">
+<title id="title">Public repository languages for anubhab-cloud</title>
+<desc id="desc">HTML 10, TypeScript 6, Python 3, JavaScript 2, C 1, C++ 1. Counts reflect primary languages of public repositories with a detected language.</desc>
+<rect x=".5" y=".5" width="799" height="239" rx="13" fill="#0d1117" stroke="#30363d"/>
+<path d="M15 1H785Q799 1 799 15V52H1V15Q1 1 15 1Z" fill="#161b22"/>
+<g font-family="'Courier New',monospace" font-size="15">
+<circle cx="22" cy="25" r="4" fill="#ff6877"/><circle cx="36" cy="25" r="4" fill="#a84657"/><circle cx="50" cy="25" r="4" fill="#5e3445"/>
+<text x="72" y="30" fill="#e6edf3">$ gh repo list --visibility public</text>
+<text x="28" y="79" fill="#aab6c6" font-size="13">Top primary languages · 24 non-fork, unarchived public repos with a detected language</text>
+<text x="28" y="114" fill="#e6edf3">HTML</text><rect x="154" y="104" width="210" height="8" rx="2" fill="#ff7c89"/><text x="377" y="114" fill="#b7c2d0">10</text>
+<text x="28" y="133" fill="#e6edf3">TypeScript</text><rect x="154" y="123" width="126" height="8" rx="2" fill="#e96778"/><text x="293" y="133" fill="#b7c2d0">6</text>
+<text x="28" y="152" fill="#e6edf3">Python</text><rect x="154" y="142" width="63" height="8" rx="2" fill="#ce596e"/><text x="230" y="152" fill="#b7c2d0">3</text>
+<text x="28" y="171" fill="#e6edf3">JavaScript</text><rect x="154" y="161" width="42" height="8" rx="2" fill="#b14c61"/><text x="209" y="171" fill="#b7c2d0">2</text>
+<text x="28" y="190" fill="#e6edf3">C</text><rect x="154" y="180" width="21" height="8" rx="2" fill="#8d4256"/><text x="188" y="190" fill="#b7c2d0">1</text>
+<text x="28" y="209" fill="#e6edf3">C++</text><rect x="154" y="199" width="21" height="8" rx="2" fill="#713b4d"/><text x="188" y="209" fill="#b7c2d0">1</text>
+</g></svg>
