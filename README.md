@@ -1,22 +1,10 @@
-# Hi, I'm Anubhab Choudhury 👋
+# Anubhab Choudhury
 
-Computer Science undergraduate at **JSS Academy of Technical Education, Bengaluru**. I build practical software products and enjoy working across full-stack development, backend systems, and applied AI/ML.
+![Terminal profile card with an ASCII portrait of Anubhab in front of a stone church](./assets/face-ascii.svg)
 
-- 🔭 Building web applications and engineering projects with real-world workflows
-- 🧠 Exploring backend architecture, databases, system design, and machine learning
-- 🤝 Interested in hackathons, open-source collaboration, and learning from other developers
-- 📍 Bengaluru, India
+I'm a computer science undergraduate at **JSS Academy of Technical Education, Bengaluru**. I build full-stack applications, backend systems, and applied AI projects. I'm interested in hackathons and open-source collaboration.
 
-## What I work with
-
-**Languages:** C, C++, Java, JavaScript, TypeScript, Python  
-**Frontend:** React, Next.js, HTML, CSS, Tailwind CSS  
-**Backend:** Node.js, Express, Fastify, REST APIs  
-**Data:** PostgreSQL, MongoDB, MySQL, Redis  
-**AI/ML:** scikit-learn, XGBoost, Streamlit  
-**Tools & Platforms:** Git, GitHub, Docker, Firebase, Vercel, AWS
-
-## Featured projects
+## `$ ls ./featured-projects`
 
 | Project | What it explores |
 |---|---|
@@ -28,11 +16,15 @@ Computer Science undergraduate at **JSS Academy of Technical Education, Bengalur
 
 > Project status and implementation details are documented in each repository. Some projects are works in progress.
 
-## Connect
+## `$ cat ./toolkit`
 
-- [LinkedIn](https://linkedin.com/in/anubhab-choudhury-a2ab7428a)
-- [GitHub](https://github.com/anubhab-cloud)
+| Area | Tools |
+| --- | --- |
+| Languages | TypeScript, JavaScript, Python, Java, C, C++ |
+| Frontend | React, Next.js, Tailwind CSS |
+| Backend | Node.js, Express, Fastify, REST APIs |
+| Data | PostgreSQL, MongoDB, MySQL, Redis |
+| AI/ML | scikit-learn, XGBoost, Streamlit |
+| Platforms | Git, GitHub, Docker, Firebase, Vercel, AWS |
 
----
-
-*Always learning, building, testing, and improving.*
+[LinkedIn](https://linkedin.com/in/anubhab-choudhury-a2ab7428a) · [GitHub](https://github.com/anubhab-cloud)
