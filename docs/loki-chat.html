@@ -1,0 +1,2491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat with Loki | Anubhab Choudhury</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 Core, OrbitControls, and GLTFExporter -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        /* Custom subtle glassmorphism */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        /* Speech bubble pointer tail */
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: rgba(15, 23, 42, 0.92) transparent transparent transparent;
+        }
+        /* Hide scrollbars on horizontal quick chips */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-emerald-500 selection:text-white">
+
+    <!-- 3D Viewport Container -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Screen-Projected Floating Speech Bubble -->
+    <div id="speech-bubble-container" class="fixed z-20 pointer-events-none transition-opacity duration-300 opacity-0" style="transform: translate(-50%, -100%);">
+        <div class="speech-bubble relative bg-slate-900/92 backdrop-blur-md border border-amber-400/50 text-slate-100 rounded-2xl px-4 py-3 shadow-[0_10px_35px_rgba(0,0,0,0.65)] max-w-xs sm:max-w-sm">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Loki Laufeyson
+                </span>
+                <span id="mood-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/90 text-emerald-300 border border-emerald-500/30 font-medium">SMUG</span>
+            </div>
+            <p id="speech-text" class="text-xs sm:text-sm leading-relaxed text-slate-100 font-medium"></p>
+        </div>
+    </div>
+
+    <!-- Top Header & Controls Overlay -->
+    <div class="fixed top-4 left-4 right-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pointer-events-none z-10">
+        <!-- Title & Controls Hint Card -->
+        <div class="glass-panel rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto max-w-lg border-amber-500/20">
+            <div class="flex items-center gap-2.5">
+                <span class="inline-block w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
+                <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Loki Block Figure 3D</h1>
+                <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Interactive Rig</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300 mt-1.5">
+                <span><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-amber-300 font-mono">WASD</kbd>+Shift: Move/Dash</span>
+                <span><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-emerald-300 font-mono">Space</kbd>: Jump</span>
+                <span><span class="text-amber-300 font-medium">Click Horns/Face/Cape</span> or <span class="text-teal-300 font-medium">Pet Helmet</span></span>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <!-- Summon Chaos Orb / Tesseract -->
+            <button id="spawn-orb-btn" class="glass-panel hover:bg-emerald-950/70 hover:border-emerald-400/50 active:scale-95 text-emerald-300 font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-lg transition-all flex items-center gap-1.5 cursor-pointer">
+                <span>💠</span>
+                <span>Drop Tesseract</span>
+            </button>
+
+            <!-- Audio SFX Toggle -->
+            <button id="toggle-sound-btn" title="Toggle Procedural Sound Effects" class="glass-panel hover:bg-slate-800/80 active:scale-95 text-slate-200 font-medium text-xs sm:text-sm px-3 py-2.5 rounded-xl shadow-lg transition-all flex items-center gap-1.5 cursor-pointer">
+                <span id="sound-icon">🔊</span>
+                <span id="sound-text" class="hidden md:inline">SFX: On</span>
+            </button>
+
+            <!-- Toggle Camera Follow -->
+            <button id="toggle-follow-btn" class="glass-panel hover:bg-slate-800/80 active:scale-95 text-slate-200 font-medium text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer">
+                <svg id="follow-icon" class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                </svg>
+                <span id="follow-text">Cam: Follow</span>
+            </button>
+
+            <!-- Reset Camera & Position -->
+            <button id="reset-cam-btn" class="glass-panel hover:bg-slate-800/80 active:scale-95 text-slate-200 font-medium text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                <span>Reset</span>
+            </button>
+
+            <!-- Download GLB Primary CTA -->
+            <button id="download-glb-btn" class="bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-amber-950/50 transition-all flex items-center gap-2 cursor-pointer border border-amber-300/50">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span>Download .GLB</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Bottom Interactive Emotes & Conversation HUD -->
+    <div class="fixed bottom-4 left-4 right-4 flex flex-col items-center pointer-events-none z-10">
+        <div class="w-full max-w-3xl flex flex-col gap-2 pointer-events-auto">
+            
+            <!-- 6 Action Emotes Row (Hotkeys 1-6) -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button data-emote="SMUG" class="emote-btn shrink-0 glass-panel hover:border-amber-400/50 hover:bg-slate-800/90 active:scale-95 text-[11px] font-semibold text-amber-300 px-2.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1">
+                    <span class="text-[10px] text-slate-400 font-mono">[1]</span> 😏 Smirk
+                </button>
+                <button data-emote="LAUGH" class="emote-btn shrink-0 glass-panel hover:border-emerald-400/50 hover:bg-slate-800/90 active:scale-95 text-[11px] font-semibold text-emerald-300 px-2.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1">
+                    <span class="text-[10px] text-slate-400 font-mono">[2]</span> 😈 Laugh
+                </button>
+                <button data-emote="MAGIC" class="emote-btn shrink-0 glass-panel hover:border-teal-400/50 hover:bg-slate-800/90 active:scale-95 text-[11px] font-semibold text-teal-300 px-2.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1">
+                    <span class="text-[10px] text-slate-400 font-mono">[3]</span> 🗡️ Conjure Dagger
+                </button>
+                <button data-emote="TELEPORT" class="emote-btn shrink-0 glass-panel hover:border-emerald-400/50 hover:bg-slate-800/90 active:scale-95 text-[11px] font-semibold text-emerald-300 px-2.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1">
+                    <span class="text-[10px] text-slate-400 font-mono">[4]</span> ⚡ Shadow-Step
+                </button>
+                <button data-emote="BOW" class="emote-btn shrink-0 glass-panel hover:border-amber-400/50 hover:bg-slate-800/90 active:scale-95 text-[11px] font-semibold text-amber-200 px-2.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1">
+                    <span class="text-[10px] text-slate-400 font-mono">[5]</span> 🎭 Cape Bow
+                </button>
+                <button data-emote="PROUD" class="emote-btn shrink-0 glass-panel hover:border-yellow-400/50 hover:bg-slate-800/90 active:scale-95 text-[11px] font-semibold text-yellow-300 px-2.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1">
+                    <span class="text-[10px] text-slate-400 font-mono">[6]</span> 👑 Royal Pose
+                </button>
+            </div>
+
+            <!-- Quick Dialogue Starters Row -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button data-prompt="What is TerraSentinel?" class="quick-chat-btn shrink-0 bg-slate-900/80 hover:bg-emerald-950/80 border border-slate-700 hover:border-emerald-500/40 active:scale-95 text-[11px] text-slate-200 px-3 py-1 rounded-full transition-all cursor-pointer">
+                    "What is TerraSentinel?"
+                </button>
+                <button data-prompt="What is Anubhab’s stack?" class="quick-chat-btn shrink-0 bg-slate-900/80 hover:bg-emerald-950/80 border border-slate-700 hover:border-emerald-500/40 active:scale-95 text-[11px] text-slate-200 px-3 py-1 rounded-full transition-all cursor-pointer">
+                    "Show dagger magic"
+                </button>
+                <button data-prompt="Tell me a mischief plan" class="quick-chat-btn shrink-0 bg-slate-900/80 hover:bg-emerald-950/80 border border-slate-700 hover:border-emerald-500/40 active:scale-95 text-[11px] text-slate-200 px-3 py-1 rounded-full transition-all cursor-pointer">
+                    "Mischief plan?"
+                </button>
+                <button data-prompt="Take a bow, God of Mischief" class="quick-chat-btn shrink-0 bg-slate-900/80 hover:bg-emerald-950/80 border border-slate-700 hover:border-emerald-500/40 active:scale-95 text-[11px] text-slate-200 px-3 py-1 rounded-full transition-all cursor-pointer">
+                    "Take a bow"
+                </button>
+                <button data-prompt="What do you think of the Tesseract?" class="quick-chat-btn shrink-0 bg-slate-900/80 hover:bg-emerald-950/80 border border-slate-700 hover:border-emerald-500/40 active:scale-95 text-[11px] text-slate-200 px-3 py-1 rounded-full transition-all cursor-pointer">
+                    "The Tesseract?"
+                </button>
+            </div>
+
+            <!-- Main Chat Input Bar -->
+            <form id="chat-form" class="glass-panel rounded-2xl p-1.5 shadow-2xl border-amber-500/25 flex items-center gap-2">
+                <div class="pl-2.5 text-amber-400 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+                    </svg>
+                </div>
+                <input
+                    id="chat-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Speak to the God of Mischief..."
+                    class="w-full bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none py-2 px-1"
+                />
+                <button
+                    id="chat-send-btn"
+                    type="submit"
+                    class="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-95 text-white font-semibold text-xs sm:text-sm px-4 py-2 rounded-xl shadow transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                    <span>Speak</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Top-Center Toast / Status Message Box -->
+    <div id="status-toast" class="fixed top-20 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-xl shadow-2xl text-xs sm:text-sm font-medium text-emerald-300 flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-300 z-30">
+        <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <span id="status-toast-text">Exporting loki_block_character.glb...</span>
+    </div>
+
+    <script>
+        /**
+         * Global Scene, Articulated Skeleton Rig, Locomotion, Audio, Props, & Conversation State
+         */
+        let scene, camera, renderer, controls;
+        let rootGroup;
+        let rig = {}; // Hierarchical skeleton pivots
+        let floorMesh, targetRingGroup;
+        let cameraFollow = true;
+        let clock = new THREE.Clock();
+
+        // Raycasting & Tactile Pointer Tracking
+        const raycaster = new THREE.Raycaster();
+        const mouseNDC = new THREE.Vector2(0, 0);
+        const worldCursorTarget = new THREE.Vector3(0, 3.4, 8);
+        let hoveredZone = null; // 'HORNS' | 'FACE' | 'TORSO' | 'CAPE' | null
+        let pointerDownPos = { x: 0, y: 0 };
+        let lastPetSparkleTime = 0;
+        let petAccumulator = 0;
+
+        // Character Locomotion & Squash-and-Stretch Physics State
+        const moveState = {
+            keys: {
+                w: false, a: false, s: false, d: false,
+                ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false,
+                Shift: false
+            },
+            targetPos: null,
+            velocity: new THREE.Vector3(),
+            walkSpeed: 4.6,
+            sprintSpeed: 8.8,
+            arenaRadius: 11.2,
+            walkCycle: 0,
+            lastStepSign: 1,
+            isMoving: false,
+            isSprinting: false,
+            verticalVel: 0,
+            isGrounded: true,
+            crouchWindup: 0,
+            squashScale: new THREE.Vector3(1, 1, 1),
+            bankRoll: 0,
+            bankPitch: 0
+        };
+
+        // Procedural Microinteractions & 6 Action Emotes State
+        const animState = {
+            blinkTimer: 2.0,
+            blinkProgress: 0,
+            isBlinking: false,
+            doubleBlinkQueued: false,
+            activeEmote: 'IDLE', // 'IDLE' | 'SMUG' | 'LAUGH' | 'MAGIC' | 'TELEPORT' | 'BOW' | 'PROUD' | 'POKE_HORNS' | 'POKE_FACE' | 'POKE_CAPE' | 'POKE_TORSO'
+            emoteTimer: 0,
+            emoteDuration: 1.8,
+            teleportPhase: 0,
+            teleportDest: new THREE.Vector3(),
+            isTalking: false,
+            talkTimer: 0,
+            hoverGlow: 0,
+            powerAuraTimer: 0,
+            magicRingAngle: 0
+        };
+
+        // Magic Particle Pool & Interactive Stage Orbs (Tesseract / Chaos Orbs)
+        const particles = [];
+        let particleGroup;
+        const stageOrbs = [];
+        let orbGroup;
+
+        // Procedural Web Audio API Sound Synthesizer
+        const soundFX = {
+            ctx: null,
+            enabled: true,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            play(type) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                if (type === 'hornClang') {
+                    // Metallic gold resonant chime
+                    [880, 1318.5, 1975.5].forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = i === 0 ? 'triangle' : 'sine';
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + 0.55);
+                        gain.gain.setValueAtTime(0.14 / (i + 1), now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.56);
+                    });
+                } else if (type === 'magicWhoosh') {
+                    // Shimmering Asgardian emerald magic sweep
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(920, now + 0.35);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.43);
+                } else if (type === 'teleportSnap') {
+                    // Shadow-step phase snap
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(620, now);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.27);
+                } else if (type === 'step') {
+                    // Soft obsidian boot tap
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(115 + Math.random() * 20, now);
+                    osc.frequency.exponentialRampToValueAtTime(48, now + 0.06);
+                    gain.gain.setValueAtTime(0.045, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                } else if (type === 'chuckle') {
+                    // Playful mischief chime
+                    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                        gain.gain.setValueAtTime(0.07, now + idx * 0.06);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 0.18);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.06);
+                        osc.stop(now + idx * 0.06 + 0.19);
+                    });
+                } else if (type === 'orbAbsorb') {
+                    // Tesseract cosmic chord
+                    [440, 554.37, 659.25, 880].forEach((freq) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.5);
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.54);
+                    });
+                }
+            }
+        };
+
+        // Conversation History & Typewriter State
+        let typewriterInterval = null;
+        let bubbleHideTimeout = null;
+
+        /**
+         * Helper: Show non-blocking notification toast
+         */
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('status-toast');
+            const text = document.getElementById('status-toast-text');
+            text.textContent = message;
+            text.className = isError ? 'text-rose-300' : 'text-emerald-300';
+            toast.classList.remove('opacity-0');
+            clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 3000);
+        }
+
+        /**
+         * Helper: Create a Rounded Box Geometry using ExtrudeGeometry for crisp block aesthetic
+         */
+        function createRoundedBoxGeometry(width, height, depth, radius, smoothness = 4) {
+            const shape = new THREE.Shape();
+            const eps = 0.00001;
+            const r = Math.min(radius, width / 2 - eps, height / 2 - eps, depth / 2 - eps);
+            const w = width - r * 2;
+            const h = height - r * 2;
+
+            shape.absarc(w / 2, h / 2, r, 0, Math.PI / 2, false);
+            shape.absarc(-w / 2, h / 2, r, Math.PI / 2, Math.PI, false);
+            shape.absarc(-w / 2, -h / 2, r, Math.PI, Math.PI * 1.5, false);
+            shape.absarc(w / 2, -h / 2, r, Math.PI * 1.5, Math.PI * 2, false);
+
+            const geometry = new THREE.ExtrudeGeometry(shape, {
+                depth: depth - r * 2,
+                bevelEnabled: true,
+                bevelSegments: smoothness,
+                steps: 1,
+                bevelSize: r,
+                bevelThickness: r,
+                curveSegments: smoothness
+            });
+
+            geometry.center();
+            geometry.computeVertexNormals();
+            return geometry;
+        }
+
+        /**
+         * Helper: Tag all meshes in a group with a tactile interaction zone name
+         */
+        function tagInteractionZone(object3D, zoneName) {
+            object3D.traverse((child) => {
+                if (child.isMesh) {
+                    child.userData.zone = zoneName;
+                }
+            });
+        }
+
+        /**
+         * Build the Complete Articulated 3D Block Loki Character
+         */
+        function buildLokiCharacter() {
+            const root = new THREE.Group();
+            root.name = "Loki_Block_Character";
+            rig.rootGroup = root;
+
+            // --- PBR Materials (GLTF / GLB compatible MeshStandardMaterial) ---
+            const goldMat = new THREE.MeshStandardMaterial({
+                name: "Helmet_Gold",
+                color: 0xc5a84e,
+                metalness: 0.74,
+                roughness: 0.26,
+                emissive: 0x423308,
+                emissiveIntensity: 0.0
+            });
+
+            const darkGoldMat = new THREE.MeshStandardMaterial({
+                name: "Armor_Bronze_Gold",
+                color: 0x9c8236,
+                metalness: 0.65,
+                roughness: 0.35
+            });
+
+            const skinMat = new THREE.MeshStandardMaterial({
+                name: "Skin_Pale",
+                color: 0xf4d2bd,
+                metalness: 0.0,
+                roughness: 0.65
+            });
+
+            const hairMat = new THREE.MeshStandardMaterial({
+                name: "Hair_JetBlack",
+                color: 0x16171a,
+                metalness: 0.05,
+                roughness: 0.75
+            });
+
+            const eyeMat = new THREE.MeshStandardMaterial({
+                name: "Eyes_GlossyBlack",
+                color: 0x09090b,
+                metalness: 0.1,
+                roughness: 0.12
+            });
+
+            const eyeHighlightMat = new THREE.MeshStandardMaterial({
+                name: "Eye_SpecularDot",
+                color: 0xffffff,
+                metalness: 0.0,
+                roughness: 0.2
+            });
+
+            const tunicBlackMat = new THREE.MeshStandardMaterial({
+                name: "Tunic_BlackLeather",
+                color: 0x1b1d21,
+                metalness: 0.1,
+                roughness: 0.55
+            });
+
+            const tunicGreenMat = new THREE.MeshStandardMaterial({
+                name: "Tunic_ForestGreen",
+                color: 0x184d31,
+                metalness: 0.08,
+                roughness: 0.6
+            });
+
+            const capeGreenMat = new THREE.MeshStandardMaterial({
+                name: "Cape_EmeraldGreen",
+                color: 0x1e6b43,
+                metalness: 0.05,
+                roughness: 0.72,
+                side: THREE.DoubleSide,
+                emissive: 0x064e3b,
+                emissiveIntensity: 0.0
+            });
+
+            const bootBrownMat = new THREE.MeshStandardMaterial({
+                name: "Boot_Greaves_Brown",
+                color: 0x4f443b,
+                metalness: 0.15,
+                roughness: 0.65
+            });
+
+            const daggerBladeMat = new THREE.MeshStandardMaterial({
+                name: "Asgardian_Dagger_Blade",
+                color: 0x34d399,
+                emissive: 0x10b981,
+                emissiveIntensity: 1.4,
+                metalness: 0.85,
+                roughness: 0.15
+            });
+
+            rig.goldMat = goldMat;
+            rig.capeGreenMat = capeGreenMat;
+
+            // =========================================================
+            // 1. PELVIS PIVOT & ARTICULATED HIP/KNEE LEGS (Y = 1.15)
+            // =========================================================
+            const pelvisPivot = new THREE.Group();
+            pelvisPivot.name = "Pelvis_Pivot";
+            pelvisPivot.position.set(0, 1.15, 0);
+            rig.pelvisPivot = pelvisPivot;
+
+            // Left & Right Articulated Legs (Hip -> Thigh -> Knee -> Shin & Boot)
+            [-1, 1].forEach((dir) => {
+                const sideName = dir === -1 ? "Left" : "Right";
+                const hipPivot = new THREE.Group();
+                hipPivot.name = `${sideName}_Hip`;
+                hipPivot.position.set(dir * 0.36, 0, 0);
+
+                // Upper Leg (Thigh)
+                const thighMesh = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.40, 0.54, 0.40, 0.04, 2),
+                    tunicBlackMat
+                );
+                thighMesh.position.set(0, -0.24, 0);
+                thighMesh.castShadow = true;
+                hipPivot.add(thighMesh);
+
+                // Knee Pivot (at Y = -0.51 relative to hip)
+                const kneePivot = new THREE.Group();
+                kneePivot.name = `${sideName}_Knee`;
+                kneePivot.position.set(0, -0.51, 0);
+
+                // Gold Knee/Shin Trim Strap
+                const strapMesh = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.45, 0.09, 0.47, 0.02, 2),
+                    darkGoldMat
+                );
+                strapMesh.position.set(0, 0.0, 0);
+                kneePivot.add(strapMesh);
+
+                // Brown-grey Shin Guard / Boot Cuff
+                const shinMesh = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.42, 0.46, 0.44, 0.05, 3),
+                    bootBrownMat
+                );
+                shinMesh.position.set(0, -0.20, 0);
+                shinMesh.castShadow = true;
+                shinMesh.receiveShadow = true;
+                kneePivot.add(shinMesh);
+
+                // Black Boot Sole / Foot
+                const footMesh = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.46, 0.24, 0.64, 0.06, 3),
+                    tunicBlackMat
+                );
+                footMesh.position.set(0, -0.52, 0.08);
+                footMesh.castShadow = true;
+                footMesh.receiveShadow = true;
+                kneePivot.add(footMesh);
+
+                hipPivot.add(kneePivot);
+                pelvisPivot.add(hipPivot);
+
+                if (dir === -1) {
+                    rig.leftHip = hipPivot;
+                    rig.leftKnee = kneePivot;
+                } else {
+                    rig.rightHip = hipPivot;
+                    rig.rightKnee = kneePivot;
+                }
+            });
+
+            // =========================================================
+            // 2. TORSO PIVOT & ASGARDIAN COAT (Child of Pelvis at Y = 0.05)
+            // =========================================================
+            const torsoPivot = new THREE.Group();
+            torsoPivot.name = "Torso_Pivot";
+            torsoPivot.position.set(0, 0.05, 0);
+            rig.torsoPivot = torsoPivot;
+
+            const torsoMesh = new THREE.Mesh(
+                createRoundedBoxGeometry(1.16, 1.24, 0.72, 0.08, 3),
+                tunicBlackMat
+            );
+            torsoMesh.position.set(0, 0.60, 0);
+            torsoMesh.castShadow = true;
+            torsoMesh.receiveShadow = true;
+            torsoPivot.add(torsoMesh);
+
+            const greenPanelMesh = new THREE.Mesh(
+                createRoundedBoxGeometry(0.76, 1.12, 0.75, 0.04, 2),
+                tunicGreenMat
+            );
+            greenPanelMesh.position.set(0, 0.56, 0.01);
+            torsoPivot.add(greenPanelMesh);
+
+            const centerFlap = new THREE.Mesh(
+                createRoundedBoxGeometry(0.48, 0.68, 0.77, 0.03, 2),
+                tunicBlackMat
+            );
+            centerFlap.position.set(0, 0.18, 0.02);
+            torsoPivot.add(centerFlap);
+
+            const centerTrim = new THREE.Mesh(
+                createRoundedBoxGeometry(0.52, 0.07, 0.79, 0.02, 2),
+                goldMat
+            );
+            centerTrim.position.set(0, -0.12, 0.02);
+            torsoPivot.add(centerTrim);
+
+            // Left & Right Flared Coat Tails (Stored for subtle flutter)
+            rig.coatTails = [];
+            [-1, 1].forEach((dir) => {
+                const coatTailGroup = new THREE.Group();
+                coatTailGroup.position.set(dir * 0.44, 0.02, 0.24);
+                coatTailGroup.rotation.z = dir * -0.18;
+                coatTailGroup.rotation.x = -0.12;
+                coatTailGroup.userData = { baseRotZ: dir * -0.18, baseRotX: -0.12, dir };
+
+                const tailBody = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.38, 0.96, 0.16, 0.03, 2),
+                    tunicBlackMat
+                );
+                tailBody.castShadow = true;
+                coatTailGroup.add(tailBody);
+
+                const goldBand = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.40, 0.12, 0.18, 0.02, 2),
+                    goldMat
+                );
+                goldBand.position.set(0, -0.26, 0);
+                coatTailGroup.add(goldBand);
+
+                const goldEdge = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.06, 0.96, 0.18, 0.01, 2),
+                    goldMat
+                );
+                goldEdge.position.set(-dir * 0.17, 0, 0);
+                coatTailGroup.add(goldEdge);
+
+                torsoPivot.add(coatTailGroup);
+                rig.coatTails.push(coatTailGroup);
+            });
+
+            // Belt & Buckle
+            const beltMesh = new THREE.Mesh(
+                createRoundedBoxGeometry(1.22, 0.16, 0.78, 0.03, 2),
+                tunicBlackMat
+            );
+            beltMesh.position.set(0, 0.36, 0.02);
+            torsoPivot.add(beltMesh);
+
+            const buckleMesh = new THREE.Mesh(
+                createRoundedBoxGeometry(0.24, 0.34, 0.14, 0.03, 2),
+                goldMat
+            );
+            buckleMesh.position.set(-0.04, 0.34, 0.40);
+            buckleMesh.rotation.z = 0.42;
+            torsoPivot.add(buckleMesh);
+
+            // =========================================================
+            // 3. SHOULDERS, CROSSED ARMS & SUMMONABLE ASGARDIAN DAGGER
+            // =========================================================
+            const leftShoulder = new THREE.Group();
+            leftShoulder.name = "Left_Shoulder";
+            leftShoulder.position.set(-0.66, 1.04, 0);
+            rig.leftShoulder = leftShoulder;
+
+            const leftPauldron = new THREE.Mesh(
+                createRoundedBoxGeometry(0.36, 0.34, 0.68, 0.07, 3),
+                darkGoldMat
+            );
+            leftPauldron.castShadow = true;
+            leftShoulder.add(leftPauldron);
+
+            const leftUpperArm = new THREE.Mesh(
+                createRoundedBoxGeometry(0.30, 0.48, 0.32, 0.05, 2),
+                tunicBlackMat
+            );
+            leftUpperArm.position.set(0.02, -0.22, 0.16);
+            leftUpperArm.rotation.x = -0.55;
+            leftUpperArm.rotation.z = 0.18;
+            leftUpperArm.castShadow = true;
+            leftShoulder.add(leftUpperArm);
+            torsoPivot.add(leftShoulder);
+
+            const rightShoulder = new THREE.Group();
+            rightShoulder.name = "Right_Shoulder";
+            rightShoulder.position.set(0.66, 1.04, 0);
+            rig.rightShoulder = rightShoulder;
+
+            const rightPauldron = new THREE.Mesh(
+                createRoundedBoxGeometry(0.36, 0.34, 0.68, 0.07, 3),
+                darkGoldMat
+            );
+            rightPauldron.castShadow = true;
+            rightShoulder.add(rightPauldron);
+
+            const rightUpperArm = new THREE.Mesh(
+                createRoundedBoxGeometry(0.30, 0.48, 0.32, 0.05, 2),
+                tunicBlackMat
+            );
+            rightUpperArm.position.set(-0.02, -0.22, 0.16);
+            rightUpperArm.rotation.x = -0.55;
+            rightUpperArm.rotation.z = -0.18;
+            rightUpperArm.castShadow = true;
+            rightShoulder.add(rightUpperArm);
+            torsoPivot.add(rightShoulder);
+
+            // Crossed Forearms Pivot (Can uncross/part dynamically during Magic & Bow emotes!)
+            const armsCrossedPivot = new THREE.Group();
+            armsCrossedPivot.name = "Crossed_Arms_Pivot";
+            armsCrossedPivot.position.set(0, 0.80, 0);
+            rig.armsCrossedPivot = armsCrossedPivot;
+
+            // Left Forearm Assembly
+            const leftForearmGroup = new THREE.Group();
+            leftForearmGroup.name = "Left_Forearm";
+            const lowerForearm = new THREE.Mesh(
+                createRoundedBoxGeometry(0.96, 0.25, 0.28, 0.06, 3),
+                goldMat
+            );
+            lowerForearm.position.set(-0.04, -0.07, 0.44);
+            lowerForearm.rotation.z = 0.08;
+            lowerForearm.castShadow = true;
+            leftForearmGroup.add(lowerForearm);
+
+            const rightHand = new THREE.Mesh(
+                createRoundedBoxGeometry(0.24, 0.20, 0.24, 0.05, 3),
+                skinMat
+            );
+            rightHand.position.set(-0.42, 0.13, 0.45);
+            leftForearmGroup.add(rightHand);
+            armsCrossedPivot.add(leftForearmGroup);
+            rig.leftForearmGroup = leftForearmGroup;
+
+            // Right Forearm Assembly + Conjurable Emerald Asgardian Dagger
+            const rightForearmGroup = new THREE.Group();
+            rightForearmGroup.name = "Right_Forearm";
+            const upperForearm = new THREE.Mesh(
+                createRoundedBoxGeometry(0.96, 0.26, 0.29, 0.06, 3),
+                goldMat
+            );
+            upperForearm.position.set(0.04, 0.04, 0.48);
+            upperForearm.rotation.z = -0.10;
+            upperForearm.castShadow = true;
+            rightForearmGroup.add(upperForearm);
+
+            const leftHand = new THREE.Mesh(
+                createRoundedBoxGeometry(0.24, 0.20, 0.24, 0.05, 3),
+                skinMat
+            );
+            leftHand.position.set(0.42, 0.05, 0.42);
+            rightForearmGroup.add(leftHand);
+
+            // Glowing Emerald Asgardian Dagger (Hidden by default so GLB export stays clean)
+            const daggerGroup = new THREE.Group();
+            daggerGroup.name = "Asgardian_Dagger";
+            daggerGroup.position.set(0.45, 0.08, 0.56);
+            daggerGroup.visible = false;
+
+            const hilt = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.035, 0.04, 0.28, 12),
+                goldMat
+            );
+            daggerGroup.add(hilt);
+
+            const crossguard = new THREE.Mesh(
+                createRoundedBoxGeometry(0.26, 0.05, 0.07, 0.015, 2),
+                goldMat
+            );
+            crossguard.position.set(0, 0.14, 0);
+            daggerGroup.add(crossguard);
+
+            const blade = new THREE.Mesh(
+                new THREE.ConeGeometry(0.065, 0.72, 4),
+                daggerBladeMat
+            );
+            blade.scale.set(0.45, 1.0, 1.2);
+            blade.position.set(0, 0.50, 0);
+            daggerGroup.add(blade);
+
+            rightForearmGroup.add(daggerGroup);
+            rig.daggerGroup = daggerGroup;
+
+            armsCrossedPivot.add(rightForearmGroup);
+            rig.rightForearmGroup = rightForearmGroup;
+            torsoPivot.add(armsCrossedPivot);
+
+            tagInteractionZone(torsoPivot, 'TORSO');
+
+            // =========================================================
+            // 4. TWO-SEGMENT ARTICULATED EMERALD CAPE (Upper & Lower)
+            // =========================================================
+            const capeUpperPivot = new THREE.Group();
+            capeUpperPivot.name = "Cape_Upper_Pivot";
+            capeUpperPivot.position.set(0, 1.12, -0.34);
+            rig.capeUpperPivot = capeUpperPivot;
+
+            // Golden Shoulder Clasps
+            [-0.42, 0.42].forEach((xPos) => {
+                const clasp = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.18, 0.10, 0.52, 0.02, 2),
+                    goldMat
+                );
+                clasp.position.set(xPos, 0.06, 0.24);
+                capeUpperPivot.add(clasp);
+            });
+
+            // Upper Cape Segment (0 to -1.08)
+            const upperCapeShape = new THREE.Shape();
+            upperCapeShape.moveTo(-0.66, 0);
+            upperCapeShape.lineTo(0.66, 0);
+            upperCapeShape.lineTo(0.86, -1.08);
+            upperCapeShape.lineTo(-0.86, -1.08);
+            upperCapeShape.closePath();
+
+            const upperCapeGeo = new THREE.ExtrudeGeometry(upperCapeShape, {
+                depth: 0.11,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.025,
+                bevelThickness: 0.025
+            });
+            const uPos = upperCapeGeo.attributes.position;
+            for (let i = 0; i < uPos.count; i++) {
+                const y = uPos.getY(i);
+                const x = uPos.getX(i);
+                const t = Math.max(0, -y / 2.18);
+                const zOffset = -Math.pow(t, 1.35) * 0.48 + Math.cos(x * 6.5) * 0.035 * t;
+                uPos.setZ(i, uPos.getZ(i) + zOffset);
+            }
+            upperCapeGeo.computeVertexNormals();
+
+            const upperCapeMesh = new THREE.Mesh(upperCapeGeo, capeGreenMat);
+            upperCapeMesh.castShadow = true;
+            upperCapeMesh.receiveShadow = true;
+            capeUpperPivot.add(upperCapeMesh);
+
+            // Lower Cape Pivot (Hinged at the bottom of the upper segment for secondary cloth wave)
+            const capeLowerPivot = new THREE.Group();
+            capeLowerPivot.name = "Cape_Lower_Pivot";
+            capeLowerPivot.position.set(0, -1.06, -0.18);
+            rig.capeLowerPivot = capeLowerPivot;
+
+            const lowerCapeShape = new THREE.Shape();
+            lowerCapeShape.moveTo(-0.86, 0);
+            lowerCapeShape.lineTo(0.86, 0);
+            lowerCapeShape.lineTo(1.06, -1.12);
+            lowerCapeShape.lineTo(-1.06, -1.12);
+            lowerCapeShape.closePath();
+
+            const lowerCapeGeo = new THREE.ExtrudeGeometry(lowerCapeShape, {
+                depth: 0.11,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.025,
+                bevelThickness: 0.025
+            });
+            const lPos = lowerCapeGeo.attributes.position;
+            for (let i = 0; i < lPos.count; i++) {
+                const y = lPos.getY(i);
+                const x = lPos.getX(i);
+                const totalY = y - 1.06;
+                const t = Math.max(0, -totalY / 2.18);
+                const zOffset = -Math.pow(t, 1.35) * 0.48 + 0.18 + Math.cos(x * 6.5) * 0.035 * t;
+                lPos.setZ(i, lPos.getZ(i) + zOffset);
+            }
+            lowerCapeGeo.computeVertexNormals();
+
+            const lowerCapeMesh = new THREE.Mesh(lowerCapeGeo, capeGreenMat);
+            lowerCapeMesh.castShadow = true;
+            lowerCapeMesh.receiveShadow = true;
+            capeLowerPivot.add(lowerCapeMesh);
+
+            capeUpperPivot.add(capeLowerPivot);
+            tagInteractionZone(capeUpperPivot, 'CAPE');
+            torsoPivot.add(capeUpperPivot);
+
+            // =========================================================
+            // 5. OVERSIZED FUNKO-STYLE BLOCK HEAD & FACE (Neck Pivot Y = 2.18)
+            // =========================================================
+            const headPivot = new THREE.Group();
+            headPivot.name = "Head_Pivot";
+            headPivot.position.set(0, 2.18, 0.02);
+            rig.headPivot = headPivot;
+
+            const neckMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.36, 0.35, 16),
+                skinMat
+            );
+            neckMesh.position.set(0, -0.95, 0);
+            headPivot.add(neckMesh);
+
+            const headMesh = new THREE.Mesh(
+                createRoundedBoxGeometry(2.38, 1.88, 1.92, 0.34, 5),
+                skinMat
+            );
+            headMesh.castShadow = true;
+            headMesh.receiveShadow = true;
+            headPivot.add(headMesh);
+
+            // Large Glossy Black Funko Eyes (Dedicated leftEye & rightEye pivots)
+            [-1, 1].forEach((dir) => {
+                const eyeGroup = new THREE.Group();
+                eyeGroup.name = dir === -1 ? "Left_Eye" : "Right_Eye";
+                eyeGroup.position.set(dir * 0.56, -0.06, 0.94);
+
+                const eyeGeo = new THREE.SphereGeometry(0.24, 24, 24);
+                eyeGeo.scale(1.0, 1.0, 0.45);
+                const eye = new THREE.Mesh(eyeGeo, eyeMat);
+                eyeGroup.add(eye);
+
+                const dot = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.045, 12, 12),
+                    eyeHighlightMat
+                );
+                dot.position.set(-0.07, 0.08, 0.09);
+                eyeGroup.add(dot);
+
+                headPivot.add(eyeGroup);
+                if (dir === -1) rig.leftEye = eyeGroup;
+                else rig.rightEye = eyeGroup;
+            });
+
+            // Expressive Thick Dark Eyebrows (Dedicated leftBrow & rightBrow pivots)
+            [-1, 1].forEach((dir) => {
+                const brow = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.58, 0.11, 0.10, 0.03, 2),
+                    hairMat
+                );
+                brow.name = dir === -1 ? "Left_Brow" : "Right_Brow";
+                brow.position.set(dir * 0.56, 0.26, 0.95);
+                brow.rotation.z = dir * 0.12;
+                brow.userData = { baseY: 0.26, baseRotZ: dir * 0.12, dir };
+                headPivot.add(brow);
+                if (dir === -1) rig.leftBrow = brow;
+                else rig.rightBrow = brow;
+            });
+
+            // Subtle Mischievous Smirk Line
+            const smirkGeo = new THREE.TubeGeometry(
+                new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(-0.16, -0.45, 0.96),
+                    new THREE.Vector3(0.02, -0.47, 0.97),
+                    new THREE.Vector3(0.20, -0.40, 0.96)
+                ]),
+                12,
+                0.018,
+                8,
+                false
+            );
+            const smirkMesh = new THREE.Mesh(smirkGeo, hairMat);
+            rig.smirk = smirkMesh;
+            headPivot.add(smirkMesh);
+
+            // Stylized Blocky Nose Triangle
+            const noseShape = new THREE.Shape();
+            noseShape.moveTo(0, 0.10);
+            noseShape.lineTo(-0.09, -0.08);
+            noseShape.lineTo(0.09, -0.08);
+            noseShape.closePath();
+
+            const noseGeo = new THREE.ExtrudeGeometry(noseShape, {
+                depth: 0.09,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.02,
+                bevelThickness: 0.02
+            });
+            noseGeo.center();
+            const noseMesh = new THREE.Mesh(noseGeo, skinMat);
+            noseMesh.position.set(0, -0.22, 0.99);
+            headPivot.add(noseMesh);
+
+            // =========================================================
+            // 6. DARK HAIR PEEKING OUT BEHIND & BELOW HELMET
+            // =========================================================
+            const hairGroup = new THREE.Group();
+            hairGroup.name = "Back_Hair_Strands";
+
+            const backHair = new THREE.Mesh(
+                createRoundedBoxGeometry(2.34, 1.35, 0.72, 0.18, 3),
+                hairMat
+            );
+            backHair.position.set(0, -0.42, -0.68);
+            backHair.castShadow = true;
+            hairGroup.add(backHair);
+
+            [-1, 1].forEach((dir) => {
+                for (let i = 0; i < 3; i++) {
+                    const tuft = new THREE.Mesh(
+                        createRoundedBoxGeometry(0.32, 0.52, 0.28, 0.06, 2),
+                        hairMat
+                    );
+                    tuft.position.set(dir * (1.14 + i * 0.06), -0.82 - i * 0.06, -0.25 - i * 0.22);
+                    tuft.rotation.z = dir * (0.28 + i * 0.10);
+                    tuft.castShadow = true;
+                    hairGroup.add(tuft);
+                }
+            });
+            headPivot.add(hairGroup);
+            tagInteractionZone(headPivot, 'FACE');
+
+            // =========================================================
+            // 7. METALLIC GOLD HORNED HELMET & CURVED HORNS
+            // =========================================================
+            const helmetGroup = new THREE.Group();
+            helmetGroup.name = "Loki_Gold_Helmet";
+
+            const crownMesh = new THREE.Mesh(
+                createRoundedBoxGeometry(2.54, 0.76, 2.08, 0.26, 4),
+                goldMat
+            );
+            crownMesh.position.set(0, 0.72, -0.02);
+            crownMesh.castShadow = true;
+            crownMesh.receiveShadow = true;
+            helmetGroup.add(crownMesh);
+
+            const browPlateShape = new THREE.Shape();
+            browPlateShape.moveTo(-1.26, 0.36);
+            browPlateShape.lineTo(0, 0.04);
+            browPlateShape.lineTo(1.26, 0.36);
+            browPlateShape.lineTo(1.26, 0.78);
+            browPlateShape.lineTo(-1.26, 0.78);
+            browPlateShape.closePath();
+
+            const browPlateGeo = new THREE.ExtrudeGeometry(browPlateShape, {
+                depth: 0.22,
+                bevelEnabled: true,
+                bevelSegments: 3,
+                steps: 1,
+                bevelSize: 0.04,
+                bevelThickness: 0.04
+            });
+            browPlateGeo.center();
+            const browPlate = new THREE.Mesh(browPlateGeo, goldMat);
+            browPlate.position.set(0, 0.56, 0.96);
+            browPlate.castShadow = true;
+            helmetGroup.add(browPlate);
+
+            const crestMesh = new THREE.Mesh(
+                createRoundedBoxGeometry(0.24, 0.68, 0.24, 0.05, 3),
+                darkGoldMat
+            );
+            crestMesh.position.set(0, 0.62, 1.04);
+            helmetGroup.add(crestMesh);
+
+            const backShell = new THREE.Mesh(
+                createRoundedBoxGeometry(2.52, 1.32, 0.92, 0.22, 4),
+                goldMat
+            );
+            backShell.position.set(0, 0.28, -0.62);
+            backShell.castShadow = true;
+            helmetGroup.add(backShell);
+
+            [-1, 1].forEach((dir) => {
+                const cheekGroup = new THREE.Group();
+
+                const sidePlate = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.24, 1.56, 1.52, 0.08, 3),
+                    goldMat
+                );
+                sidePlate.position.set(dir * 1.24, -0.06, 0.14);
+                sidePlate.castShadow = true;
+                cheekGroup.add(sidePlate);
+
+                const jawGuard = new THREE.Mesh(
+                    createRoundedBoxGeometry(0.56, 0.44, 0.42, 0.07, 3),
+                    goldMat
+                );
+                jawGuard.position.set(dir * 0.98, -0.74, 0.84);
+                jawGuard.rotation.z = dir * -0.18;
+                jawGuard.castShadow = true;
+                cheekGroup.add(jawGuard);
+
+                helmetGroup.add(cheekGroup);
+            });
+
+            // Two Large Sweeping Curved Horns
+            [-1, 1].forEach((dir) => {
+                const hornGroup = new THREE.Group();
+                hornGroup.name = dir === -1 ? "Horn_Left" : "Horn_Right";
+
+                const baseCollar = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.32, 0.38, 0.18, 20),
+                    darkGoldMat
+                );
+                baseCollar.position.set(dir * 0.78, 0.92, 0.66);
+                baseCollar.rotation.z = dir * -0.35;
+                baseCollar.rotation.x = 0.28;
+                hornGroup.add(baseCollar);
+
+                const curvePoints = [
+                    new THREE.Vector3(dir * 0.78, 0.90, 0.66),
+                    new THREE.Vector3(dir * 1.15, 1.32, 0.72),
+                    new THREE.Vector3(dir * 1.32, 1.88, 0.68),
+                    new THREE.Vector3(dir * 1.16, 2.34, 0.58),
+                    new THREE.Vector3(dir * 0.84, 2.42, 0.50),
+                    new THREE.Vector3(dir * 0.66, 2.22, 0.46)
+                ];
+                const hornCurve = new THREE.CatmullRomCurve3(curvePoints);
+
+                const tubularSegments = 44;
+                const radialSegments = 20;
+                const hornGeo = new THREE.TubeGeometry(hornCurve, tubularSegments, 0.30, radialSegments, false);
+                const hPos = hornGeo.attributes.position;
+                const ringCount = tubularSegments + 1;
+                const vertsPerRing = radialSegments + 1;
+
+                for (let i = 0; i < ringCount; i++) {
+                    const t = i / tubularSegments;
+                    const center = hornCurve.getPointAt(t);
+                    const scale = Math.pow(1.0 - t * 0.92, 0.78);
+                    for (let j = 0; j < vertsPerRing; j++) {
+                        const idx = i * vertsPerRing + j;
+                        const vx = hPos.getX(idx) - center.x;
+                        const vy = hPos.getY(idx) - center.y;
+                        const vz = hPos.getZ(idx) - center.z;
+                        hPos.setXYZ(
+                            idx,
+                            center.x + vx * scale,
+                            center.y + vy * scale,
+                            center.z + vz * scale
+                        );
+                    }
+                }
+                hornGeo.computeVertexNormals();
+
+                const hornMesh = new THREE.Mesh(hornGeo, goldMat);
+                hornMesh.castShadow = true;
+                hornMesh.receiveShadow = true;
+                hornGroup.add(hornMesh);
+
+                helmetGroup.add(hornGroup);
+            });
+
+            tagInteractionZone(helmetGroup, 'HORNS');
+            headPivot.add(helmetGroup);
+
+            // Attach Head to Torso, Torso to Pelvis, Pelvis to Root
+            torsoPivot.add(headPivot);
+            pelvisPivot.add(torsoPivot);
+            root.add(pelvisPivot);
+
+            // Glowing Asgardian Rune Ring around Loki (Active during Magic & Power Aura)
+            const runeRingGroup = new THREE.Group();
+            runeRingGroup.name = "Asgardian_Magic_Ring";
+            runeRingGroup.position.set(0, 0.06, 0);
+            runeRingGroup.visible = false;
+
+            const outerMagicRing = new THREE.Mesh(
+                new THREE.RingGeometry(1.45, 1.58, 48),
+                new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+            );
+            outerMagicRing.rotation.x = -Math.PI / 2;
+            runeRingGroup.add(outerMagicRing);
+
+            const innerMagicRing = new THREE.Mesh(
+                new THREE.RingGeometry(1.12, 1.18, 6),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+            );
+            innerMagicRing.rotation.x = -Math.PI / 2;
+            runeRingGroup.add(innerMagicRing);
+
+            root.add(runeRingGroup);
+            rig.runeRingGroup = runeRingGroup;
+
+            // Invisible Speech Bubble Anchor above Horns (Y = 6.05)
+            const bubbleAnchor = new THREE.Object3D();
+            bubbleAnchor.name = "Speech_Anchor";
+            bubbleAnchor.position.set(0, 6.05, 0);
+            root.add(bubbleAnchor);
+            rig.bubbleAnchor = bubbleAnchor;
+
+            return root;
+        }
+
+        /**
+         * Spawn Asgardian Emerald & Gold Magic Sparkle Particles
+         */
+        function spawnMagicBurst(origin, count = 24, spread = 1.4, colorMode = 'MIX') {
+            const emeraldMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+            const goldMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+            const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            const boxGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+
+            for (let i = 0; i < count; i++) {
+                let mat = i % 2 === 0 ? emeraldMat : goldMat;
+                if (colorMode === 'GOLD') mat = goldMat;
+                if (colorMode === 'TESSERACT') mat = i % 2 === 0 ? cyanMat : emeraldMat;
+
+                const mesh = new THREE.Mesh(boxGeo, mat);
+                mesh.position.copy(origin);
+                mesh.position.x += (Math.random() - 0.5) * 0.8;
+                mesh.position.y += Math.random() * 1.1;
+                mesh.position.z += (Math.random() - 0.5) * 0.8;
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (0.6 + Math.random() * 1.4) * spread;
+                const vel = new THREE.Vector3(
+                    Math.cos(angle) * speed,
+                    1.2 + Math.random() * 2.5,
+                    Math.sin(angle) * speed
+                );
+
+                particleGroup.add(mesh);
+                particles.push({
+                    mesh,
+                    vel,
+                    life: 0,
+                    maxLife: 0.65 + Math.random() * 0.45,
+                    rotSpeed: (Math.random() - 0.5) * 10
+                });
+            }
+        }
+
+        /**
+         * Spawn an Interactive Tesseract / Chaos Orb on the Asgardian Arena
+         */
+        function spawnChaosOrb(customPos = null) {
+            if (stageOrbs.length >= 4) {
+                const oldest = stageOrbs.shift();
+                orbGroup.remove(oldest.mesh);
+            }
+
+            const orbContainer = new THREE.Group();
+            const core = new THREE.Mesh(
+                new THREE.BoxGeometry(0.52, 0.52, 0.52),
+                new THREE.MeshStandardMaterial({
+                    color: 0x38bdf8,
+                    emissive: 0x0284c7,
+                    emissiveIntensity: 1.3,
+                    metalness: 0.2,
+                    roughness: 0.15,
+                    transparent: true,
+                    opacity: 0.92
+                })
+            );
+            core.castShadow = true;
+            orbContainer.add(core);
+
+            const cage = new THREE.Mesh(
+                new THREE.BoxGeometry(0.64, 0.64, 0.64),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true })
+            );
+            orbContainer.add(cage);
+
+            let pos = customPos;
+            if (!pos) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 3.0 + Math.random() * 6.5;
+                pos = new THREE.Vector3(Math.cos(angle) * dist, 0.65, Math.sin(angle) * dist);
+            }
+            orbContainer.position.copy(pos);
+            orbGroup.add(orbContainer);
+
+            stageOrbs.push({
+                mesh: orbContainer,
+                core,
+                cage,
+                vel: new THREE.Vector3(0, 0, 0),
+                phase: Math.random() * Math.PI * 2
+            });
+
+            spawnMagicBurst(pos, 18, 1.0, 'TESSERACT');
+            soundFX.play('magicWhoosh');
+        }
+
+        /**
+         * Trigger One of the 6 Rich Action Emotes or Tactile Reactions
+         */
+        function triggerEmote(emoteName) {
+            animState.activeEmote = emoteName;
+
+            if (emoteName === 'SMUG') {
+                animState.emoteDuration = 1.9;
+                animState.emoteTimer = 1.9;
+                soundFX.play('chuckle');
+            } else if (emoteName === 'LAUGH') {
+                animState.emoteDuration = 2.1;
+                animState.emoteTimer = 2.1;
+                soundFX.play('chuckle');
+                spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 2.4, 0)), 18, 1.2);
+            } else if (emoteName === 'MAGIC') {
+                animState.emoteDuration = 2.6;
+                animState.emoteTimer = 2.6;
+                rig.daggerGroup.visible = true;
+                rig.runeRingGroup.visible = true;
+                soundFX.play('magicWhoosh');
+                spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 2.1, 0.6)), 34, 1.5);
+            } else if (emoteName === 'TELEPORT') {
+                animState.emoteDuration = 1.15;
+                animState.emoteTimer = 1.15;
+                animState.teleportPhase = 0;
+
+                // Pick a dramatic destination across the arena (or toward targetPos)
+                if (moveState.targetPos) {
+                    animState.teleportDest.copy(moveState.targetPos);
+                    moveState.targetPos = null;
+                    targetRingGroup.visible = false;
+                } else {
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 3.5 + Math.random() * 5.5;
+                    animState.teleportDest.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                }
+                soundFX.play('teleportSnap');
+                spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 36, 1.6);
+            } else if (emoteName === 'BOW') {
+                animState.emoteDuration = 2.3;
+                animState.emoteTimer = 2.3;
+                soundFX.play('magicWhoosh');
+            } else if (emoteName === 'PROUD') {
+                animState.emoteDuration = 2.2;
+                animState.emoteTimer = 2.2;
+                soundFX.play('hornClang');
+                spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 4.4, 0)), 16, 1.0, 'GOLD');
+            } else if (emoteName === 'POKE_HORNS') {
+                animState.emoteDuration = 1.4;
+                animState.emoteTimer = 1.4;
+                soundFX.play('hornClang');
+                spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 4.6, 0.4)), 22, 1.1, 'GOLD');
+            } else if (emoteName === 'POKE_FACE') {
+                animState.emoteDuration = 1.3;
+                animState.emoteTimer = 1.3;
+                soundFX.play('chuckle');
+            } else if (emoteName === 'POKE_CAPE') {
+                animState.emoteDuration = 1.5;
+                animState.emoteTimer = 1.5;
+                soundFX.play('magicWhoosh');
+            } else if (emoteName === 'POKE_TORSO') {
+                animState.emoteDuration = 1.5;
+                animState.emoteTimer = 1.5;
+                rig.daggerGroup.visible = true;
+                soundFX.play('magicWhoosh');
+            }
+        }
+
+        /**
+         * Trigger Anticipatory Crouch -> Leap -> Squash-and-Stretch Jump
+         */
+        function triggerJump() {
+            if (!moveState.isGrounded || moveState.crouchWindup > 0) return;
+            moveState.crouchWindup = 0.11; // Brief anticipatory squash before liftoff
+            moveState.squashScale.set(1.16, 0.82, 1.16);
+        }
+
+        /**
+         * Display Speech Bubble above Loki's Head with Typewriter Effect
+         */
+        function showLokiSpeech(text, mood = "SMUG") {
+            const container = document.getElementById('speech-bubble-container');
+            const speechTextEl = document.getElementById('speech-text');
+            const moodBadgeEl = document.getElementById('mood-badge');
+
+            const cleanMood = mood.toUpperCase().replace(/[^A-Z]/g, '') || 'SMUG';
+            moodBadgeEl.textContent = cleanMood;
+
+            // Trigger matching physical emote
+            const moodToEmote = {
+                'SMUG': 'SMUG',
+                'LAUGH': 'LAUGH',
+                'MAGIC': 'MAGIC',
+                'TELEPORT': 'TELEPORT',
+                'BOW': 'BOW',
+                'PROUD': 'PROUD',
+                'DRAMATIC': 'BOW'
+            };
+            if (moodToEmote[cleanMood] && !animState.activeEmote.startsWith('POKE')) {
+                triggerEmote(moodToEmote[cleanMood]);
+            }
+
+            clearInterval(typewriterInterval);
+            clearTimeout(bubbleHideTimeout);
+
+            container.classList.remove('opacity-0');
+            speechTextEl.textContent = "";
+            animState.isTalking = true;
+
+            let idx = 0;
+            typewriterInterval = setInterval(() => {
+                if (idx < text.length) {
+                    speechTextEl.textContent += text.charAt(idx);
+                    idx++;
+                } else {
+                    clearInterval(typewriterInterval);
+                    animState.isTalking = false;
+                }
+            }, 22);
+
+            bubbleHideTimeout = setTimeout(() => {
+                container.classList.add('opacity-0');
+                animState.isTalking = false;
+            }, Math.max(5500, text.length * 65 + 2500));
+        }
+
+        /**
+         * Offline / Fallback Witty Loki Quips
+         */
+        function getSmartFallbackReply(userMessage) {
+            const lower = userMessage.toLowerCase();
+            if (lower.includes("who") || lower.includes("name")) {
+                return { mood: "PROUD", text: "I am Loki of Asgard, Prince of Mischief, and rightful bearer of these glorious golden horns!" };
+            }
+            if (lower.includes("dagger") || lower.includes("magic") || lower.includes("spell")) {
+                return { mood: "MAGIC", text: "Behold! Conjured from pure emerald seidr—sharp enough to slice through any mortal illusion." };
+            }
+            if (lower.includes("bow") || lower.includes("flourish")) {
+                return { mood: "BOW", text: "A theatrical bow for my loyal audience! Notice how the emerald cape catches the Bifrost light." };
+            }
+            if (lower.includes("tesseract") || lower.includes("orb") || lower.includes("cube")) {
+                return { mood: "SMUG", text: "Ah, the Tesseract! Drop one on the platform and watch how effortlessly I command its cosmic energy." };
+            }
+            if (lower.includes("plan") || lower.includes("mischief") || lower.includes("trick")) {
+                return { mood: "LAUGH", text: "Step one: shadow-step behind Thor. Step two: replace Mjolnir with a foam brick. Step three: take a bow!" };
+            }
+            return { mood: "SMUG", text: "I am burdened with glorious purpose... and remarkably expressive block articulation." };
+        }
+
+
+        function askLoki(userMessage) {
+            const message = userMessage.trim().toLowerCase();
+            if (!message) return;
+
+            const topics = [
+                [/terra|landslide|postgis|xgboost/, "TerraSentinel uses rainfall, terrain and geospatial data to assess landslide risk in Northeast India."],
+                [/nurse|healthcare/, "NurseNest explores home healthcare booking, appointments and role-based workflows."],
+                [/lpg|inventory|delivery/, "The LPG Distribution Platform covers inventory and delivery tracking, with Redis and Docker."],
+                [/placement|coding practice/, "PlacementHub is a coding practice platform with code execution and AI-assisted learning."],
+                [/spam|classification/, "Spam Detection AI is a text classifier with a Streamlit interface."],
+                [/stack|skills|tools|language/, "Anubhab works with Python, TypeScript, React, Next.js, PostgreSQL and Docker."],
+                [/anubhab|study|education|college|bengaluru/, "Anubhab studies computer science at JSSATE Bengaluru and builds full-stack, backend and applied AI projects."],
+                [/github|linkedin|contact|hire/, "Find Anubhab's GitHub and LinkedIn through the profile link below."],
+                [/project|portfolio/, "Ask me about TerraSentinel, NurseNest, the LPG platform, PlacementHub or Spam Detection AI."]
+            ];
+            const topic = topics.find(([pattern]) => pattern.test(message));
+            const reply = topic ? {text: topic[1], mood: "PROUD"} : getSmartFallbackReply(message);
+            showLokiSpeech(reply.text, reply.mood);
+        }
+
+        /**
+         * Reset All Articulated Skeleton Pivots to Iconic Neutral Crossed-Arms Pose (for Clean GLB Export)
+         */
+        function resetRigToNeutralPose() {
+            if (!rootGroup || !rig.pelvisPivot) return;
+
+            rootGroup.scale.set(1, 1, 1);
+
+            rig.pelvisPivot.position.set(0, 1.15, 0);
+            rig.pelvisPivot.rotation.set(0, 0, 0);
+
+            rig.torsoPivot.position.set(0, 0.05, 0);
+            rig.torsoPivot.rotation.set(0, 0, 0);
+            rig.torsoPivot.scale.set(1, 1, 1);
+
+            rig.headPivot.position.set(0, 2.18, 0.02);
+            rig.headPivot.rotation.set(0, 0, 0);
+            rig.headPivot.scale.set(1, 1, 1);
+
+            rig.leftShoulder.rotation.set(0, 0, 0);
+            rig.rightShoulder.rotation.set(0, 0, 0);
+
+            rig.armsCrossedPivot.position.set(0, 0.80, 0);
+            rig.armsCrossedPivot.rotation.set(0, 0, 0);
+            rig.leftForearmGroup.position.set(0, 0, 0);
+            rig.leftForearmGroup.rotation.set(0, 0, 0);
+            rig.rightForearmGroup.position.set(0, 0, 0);
+            rig.rightForearmGroup.rotation.set(0, 0, 0);
+
+            rig.daggerGroup.visible = false;
+            rig.runeRingGroup.visible = false;
+
+            rig.capeUpperPivot.rotation.set(0, 0, 0);
+            rig.capeLowerPivot.rotation.set(0, 0, 0);
+
+            rig.leftHip.rotation.set(0, 0, 0);
+            rig.leftKnee.rotation.set(0, 0, 0);
+            rig.rightHip.rotation.set(0, 0, 0);
+            rig.rightKnee.rotation.set(0, 0, 0);
+
+            rig.leftEye.scale.set(1, 1, 1);
+            rig.rightEye.scale.set(1, 1, 1);
+
+            [rig.leftBrow, rig.rightBrow].forEach(brow => {
+                brow.position.y = brow.userData.baseY;
+                brow.rotation.z = brow.userData.baseRotZ;
+            });
+
+            if (rig.goldMat) rig.goldMat.emissiveIntensity = 0;
+            if (rig.capeGreenMat) rig.capeGreenMat.emissiveIntensity = 0;
+        }
+
+        /**
+         * Export the 3D Character Group directly as a binary .GLB file
+         */
+        function exportCharacterToGLB() {
+            if (!rootGroup) return;
+
+            showToast("Generating loki_block_character.glb...");
+
+            const prevPos = rootGroup.position.clone();
+            const prevRot = rootGroup.rotation.clone();
+            const prevScale = rootGroup.scale.clone();
+            const wasDaggerVisible = rig.daggerGroup.visible;
+            const wasRingVisible = rig.runeRingGroup.visible;
+
+            rootGroup.position.set(0, 0, 0);
+            rootGroup.rotation.set(0, 0, 0);
+            resetRigToNeutralPose();
+            rootGroup.updateMatrixWorld(true);
+
+            try {
+                const exporter = new THREE.GLTFExporter();
+                exporter.parse(
+                    rootGroup,
+                    function (result) {
+                        rootGroup.position.copy(prevPos);
+                        rootGroup.rotation.copy(prevRot);
+                        rootGroup.scale.copy(prevScale);
+                        rig.daggerGroup.visible = wasDaggerVisible;
+                        rig.runeRingGroup.visible = wasRingVisible;
+
+                        if (result instanceof ArrayBuffer) {
+                            const blob = new Blob([result], { type: 'model/gltf-binary' });
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.style.display = 'none';
+                            link.href = url;
+                            link.download = 'loki_block_character.glb';
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                            showToast("Downloaded loki_block_character.glb!");
+                        } else {
+                            showToast("Unexpected export format.", true);
+                        }
+                    },
+                    function (error) {
+                        rootGroup.position.copy(prevPos);
+                        rootGroup.rotation.copy(prevRot);
+                        rootGroup.scale.copy(prevScale);
+                        console.error("GLB Export Error:", error);
+                        showToast("Failed to export GLB file.", true);
+                    },
+                    {
+                        binary: true,
+                        onlyVisible: true,
+                        truncateDrawRange: true
+                    }
+                );
+            } catch (err) {
+                rootGroup.position.copy(prevPos);
+                rootGroup.rotation.copy(prevRot);
+                rootGroup.scale.copy(prevScale);
+                console.error(err);
+                showToast("Error initializing GLTFExporter.", true);
+            }
+        }
+
+        /**
+         * Build Stylish Asgardian Bifrost / Obsidian Platform Environment
+         */
+        function buildAsgardianStage() {
+            const stageGroup = new THREE.Group();
+
+            const floorGeo = new THREE.CylinderGeometry(12.2, 12.6, 0.36, 64);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x131b2e,
+                metalness: 0.45,
+                roughness: 0.38
+            });
+            floorMesh = new THREE.Mesh(floorGeo, floorMat);
+            floorMesh.position.y = -0.18;
+            floorMesh.receiveShadow = true;
+            floorMesh.name = "Asgardian_Floor";
+            stageGroup.add(floorMesh);
+
+            const outerRing = new THREE.Mesh(
+                new THREE.TorusGeometry(12.25, 0.08, 16, 96),
+                new THREE.MeshStandardMaterial({ color: 0xc5a84e, metalness: 0.85, roughness: 0.22 })
+            );
+            outerRing.rotation.x = Math.PI / 2;
+            outerRing.position.y = 0.01;
+            stageGroup.add(outerRing);
+
+            [3.2, 7.5].forEach((radius) => {
+                const ring = new THREE.Mesh(
+                    new THREE.RingGeometry(radius - 0.04, radius + 0.04, 64),
+                    new THREE.MeshBasicMaterial({ color: 0xc5a84e, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+                );
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.y = 0.005;
+                stageGroup.add(ring);
+            });
+
+            // Click-to-Move Destination Rune Waypoint Indicator
+            targetRingGroup = new THREE.Group();
+            targetRingGroup.visible = false;
+            const destRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.34, 0.46, 32),
+                new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+            );
+            destRing.rotation.x = -Math.PI / 2;
+            destRing.position.y = 0.02;
+            targetRingGroup.add(destRing);
+
+            const destDot = new THREE.Mesh(
+                new THREE.CircleGeometry(0.12, 20),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+            );
+            destDot.rotation.x = -Math.PI / 2;
+            destDot.position.y = 0.025;
+            targetRingGroup.add(destDot);
+
+            stageGroup.add(targetRingGroup);
+            scene.add(stageGroup);
+        }
+
+        /**
+         * Update Expressive Locomotion, Turn Banking, Squash-and-Stretch & Stage Orbs
+         */
+        function updateCharacterMovement(delta, elapsed) {
+            // Anticipatory crouch windup before leaping
+            if (moveState.crouchWindup > 0) {
+                moveState.crouchWindup -= delta;
+                if (moveState.crouchWindup <= 0) {
+                    moveState.isGrounded = false;
+                    moveState.verticalVel = 8.4;
+                    moveState.squashScale.set(0.84, 1.24, 0.84); // Upward stretch
+                    soundFX.play('magicWhoosh');
+                    spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 0.25, 0)), 26, 1.3);
+                }
+            }
+
+            moveState.isSprinting = moveState.keys.Shift;
+            const activeMaxSpeed = moveState.isSprinting ? moveState.sprintSpeed : moveState.walkSpeed;
+
+            // 1. Directional Input Vector from Keyboard
+            const inputDir = new THREE.Vector3(0, 0, 0);
+            if (moveState.keys.w || moveState.keys.ArrowUp) inputDir.z -= 1;
+            if (moveState.keys.s || moveState.keys.ArrowDown) inputDir.z += 1;
+            if (moveState.keys.a || moveState.keys.ArrowLeft) inputDir.x -= 1;
+            if (moveState.keys.d || moveState.keys.ArrowRight) inputDir.x += 1;
+
+            const desiredVel = new THREE.Vector3(0, 0, 0);
+
+            if (inputDir.lengthSq() > 0) {
+                moveState.targetPos = null;
+                targetRingGroup.visible = false;
+
+                const camAngle = Math.atan2(
+                    camera.position.x - rootGroup.position.x,
+                    camera.position.z - rootGroup.position.z
+                );
+                inputDir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), camAngle);
+                desiredVel.copy(inputDir).multiplyScalar(activeMaxSpeed);
+            } else if (moveState.targetPos) {
+                const toTarget = new THREE.Vector3().subVectors(moveState.targetPos, rootGroup.position);
+                toTarget.y = 0;
+                const dist = toTarget.length();
+
+                if (dist > 0.14) {
+                    toTarget.normalize();
+                    // Automatically dash if waypoint is far or Shift is held
+                    const waypointSpeed = (dist > 5.5 || moveState.isSprinting) ? moveState.sprintSpeed : Math.min(moveState.walkSpeed, dist * 4.8);
+                    desiredVel.copy(toTarget).multiplyScalar(waypointSpeed);
+                } else {
+                    moveState.targetPos = null;
+                    targetRingGroup.visible = false;
+                }
+            }
+
+            // Smooth acceleration & deceleration curve
+            const accelRate = desiredVel.lengthSq() > 0.01 ? 11.5 : 8.5;
+            moveState.velocity.lerp(desiredVel, Math.min(1, delta * accelRate));
+            const horizSpeed = moveState.velocity.length();
+            moveState.isMoving = horizSpeed > 0.25;
+
+            // Apply horizontal displacement & clamp to arena radius
+            const prevCharPos = rootGroup.position.clone();
+            rootGroup.position.x += moveState.velocity.x * delta;
+            rootGroup.position.z += moveState.velocity.z * delta;
+
+            const radialDist = Math.hypot(rootGroup.position.x, rootGroup.position.z);
+            if (radialDist > moveState.arenaRadius) {
+                const scale = moveState.arenaRadius / radialDist;
+                rootGroup.position.x *= scale;
+                rootGroup.position.z *= scale;
+            }
+
+            // Smoothly rotate Loki toward movement direction + compute Turn Banking Roll
+            let targetBankRoll = 0;
+            if (moveState.isMoving) {
+                const targetYaw = Math.atan2(moveState.velocity.x, moveState.velocity.z);
+                let diff = targetYaw - rootGroup.rotation.y;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                rootGroup.rotation.y += diff * Math.min(1, delta * 12);
+                targetBankRoll = THREE.MathUtils.clamp(-diff * 0.35, -0.24, 0.24);
+            }
+
+            moveState.bankRoll += (targetBankRoll - moveState.bankRoll) * Math.min(1, delta * 10);
+            const targetBankPitch = THREE.MathUtils.clamp(horizSpeed * 0.026, 0, 0.22);
+            moveState.bankPitch += (targetBankPitch - moveState.bankPitch) * Math.min(1, delta * 10);
+
+            // Emerald illusion trail while sprinting/dashing
+            if (moveState.isMoving && horizSpeed > 6.2 && Math.random() < 0.45) {
+                spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 2, 0.4);
+            }
+
+            // Vertical Jump & Gravity Physics + Cushioned Landing Squash
+            if (!moveState.isGrounded) {
+                rootGroup.position.y += moveState.verticalVel * delta;
+                moveState.verticalVel -= 22.0 * delta;
+                if (rootGroup.position.y <= 0) {
+                    rootGroup.position.y = 0;
+                    moveState.verticalVel = 0;
+                    moveState.isGrounded = true;
+                    moveState.squashScale.set(1.18, 0.80, 1.18); // Cushioned landing squash
+                    soundFX.play('step');
+                    spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 14, 0.85);
+                }
+            }
+
+            // Smoothly recover Squash-and-Stretch scale back to (1, 1, 1)
+            moveState.squashScale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, delta * 11));
+            rootGroup.scale.copy(moveState.squashScale);
+
+            // Smooth Camera Follow when moving
+            if (cameraFollow) {
+                const deltaMove = new THREE.Vector3().subVectors(rootGroup.position, prevCharPos);
+                camera.position.add(deltaMove);
+                controls.target.lerp(
+                    new THREE.Vector3(rootGroup.position.x, rootGroup.position.y + 2.7, rootGroup.position.z),
+                    Math.min(1, delta * 6.5)
+                );
+            }
+
+            // Animate Destination Waypoint Pulse
+            if (targetRingGroup.visible) {
+                const pulse = 1 + Math.sin(elapsed * 7) * 0.14;
+                targetRingGroup.scale.set(pulse, 1, pulse);
+            }
+
+            // Update Interactive Stage Orbs (Tesseract / Chaos Orbs)
+            for (let i = stageOrbs.length - 1; i >= 0; i--) {
+                const orb = stageOrbs[i];
+                orb.core.rotation.x += delta * 1.4;
+                orb.core.rotation.y += delta * 1.9;
+                orb.cage.rotation.y -= delta * 1.2;
+                orb.mesh.position.y = 0.65 + Math.sin(elapsed * 3.2 + orb.phase) * 0.14;
+
+                const distToLoki = Math.hypot(
+                    orb.mesh.position.x - rootGroup.position.x,
+                    orb.mesh.position.z - rootGroup.position.z
+                );
+
+                // If Loki touches or walks into a Tesseract Orb, absorb it for an Asgardian Power-Up Aura!
+                if (distToLoki < 1.35) {
+                    spawnMagicBurst(orb.mesh.position.clone(), 34, 1.5, 'TESSERACT');
+                    orbGroup.remove(orb.mesh);
+                    stageOrbs.splice(i, 1);
+
+                    animState.powerAuraTimer = 5.0;
+                    rig.runeRingGroup.visible = true;
+                    soundFX.play('orbAbsorb');
+                    triggerEmote('PROUD');
+                    showLokiSpeech("Aha! The Tesseract's cosmic energy bends effortlessly to the God of Mischief!", "PROUD");
+                }
+            }
+        }
+
+        /**
+         * Update Fluid Secondary Motion, Weight-Shifting Idle, Articulated Stride, & 6 Emotes
+         */
+        function updateCharacterAnimations(delta, elapsed) {
+            if (!rig.pelvisPivot) return;
+
+            const horizSpeed = moveState.velocity.length();
+
+            // Base pose targets (blended smoothly every frame)
+            let pelvisY = 1.15;
+            let pelvisZ = 0;
+            let pelvisRotY = 0;
+            let pelvisRotZ = 0;
+
+            let torsoRotX = moveState.bankPitch;
+            let torsoRotY = 0;
+            let torsoRotZ = moveState.bankRoll;
+            let torsoScaleY = 1.0;
+
+            let leftHipRotX = 0, leftKneeRotX = 0;
+            let rightHipRotX = 0, rightKneeRotX = 0;
+
+            let leftShoulderRotX = 0, leftShoulderRotZ = 0;
+            let rightShoulderRotX = 0, rightShoulderRotZ = 0;
+
+            let armsPosY = 0.80, armsRotX = 0, armsRotY = 0;
+            let leftForearmPosX = 0, leftForearmRotZ = 0;
+            let rightForearmPosX = 0, rightForearmPosY = 0, rightForearmRotX = 0, rightForearmRotZ = 0;
+
+            let capeUpperRotX = 0.05;
+            let capeUpperRotZ = 0;
+            let capeLowerRotX = 0.04;
+
+            // =========================================================
+            // 1. LOCOMOTION VS. DYNAMIC ASYMMETRIC WEIGHT-SHIFT IDLE
+            // =========================================================
+            if (moveState.isMoving && moveState.isGrounded) {
+                const cycleFreq = horizSpeed > 6.2 ? 15.5 : 11.5;
+                moveState.walkCycle += delta * cycleFreq;
+
+                const phase = moveState.walkCycle;
+                const sinP = Math.sin(phase);
+                const cosP = Math.cos(phase);
+
+                // Footstep sound trigger on zero-crossings
+                const stepSign = sinP >= 0 ? 1 : -1;
+                if (stepSign !== moveState.lastStepSign) {
+                    moveState.lastStepSign = stepSign;
+                    soundFX.play('step');
+                }
+
+                const strideAmp = horizSpeed > 6.2 ? 0.72 : 0.54;
+                leftHipRotX = sinP * strideAmp;
+                rightHipRotX = -sinP * strideAmp;
+
+                // Articulated knee bend when leg lifts backward/forward
+                leftKneeRotX = Math.max(0, -cosP) * 0.65;
+                rightKneeRotX = Math.max(0, cosP) * 0.65;
+
+                // Pelvis bounce & counter-rotating hip swagger
+                pelvisY = 1.15 + Math.abs(cosP) * 0.13;
+                pelvisRotY = -sinP * 0.14;
+                pelvisRotZ = sinP * 0.05;
+
+                // Upper torso counter-rotation
+                torsoRotY = sinP * 0.12;
+                torsoRotZ += -sinP * 0.04;
+
+                // Cape billows backward proportional to speed + secondary wave
+                const speedRatio = THREE.MathUtils.clamp(horizSpeed / moveState.sprintSpeed, 0, 1);
+                capeUpperRotX = 0.24 + speedRatio * 0.45 + Math.sin(phase * 2) * 0.07;
+                capeLowerRotX = 0.14 + speedRatio * 0.35 + Math.cos(phase * 2 - 0.6) * 0.12;
+                capeUpperRotZ = -moveState.bankRoll * 1.4;
+            } else {
+                // Lifelike Asymmetric Weight-Shift & Breathing Idle
+                const weightShift = Math.sin(elapsed * 0.85);
+                const breath = Math.sin(elapsed * 2.3);
+
+                pelvisY = 1.15 + breath * 0.024 - Math.abs(weightShift) * 0.015;
+                pelvisZ = weightShift * 0.035;
+                pelvisRotZ = weightShift * 0.045;
+                pelvisRotY = Math.sin(elapsed * 0.6) * 0.04;
+
+                // Counter-tilt torso so spine forms an expressive S-curve
+                torsoRotZ += -weightShift * 0.055;
+                torsoRotX += breath * 0.018;
+                torsoScaleY = 1.0 + breath * 0.014;
+
+                // Subtle asymmetric knee bend on the unloaded leg during weight shift
+                leftKneeRotX = Math.max(0, weightShift) * 0.09;
+                leftHipRotX = -leftKneeRotX * 0.5;
+                rightKneeRotX = Math.max(0, -weightShift) * 0.09;
+                rightHipRotX = -rightKneeRotX * 0.5;
+
+                // Ambient Asgardian Breeze on Layered Cape
+                const airFlare = moveState.isGrounded ? 0 : 0.48;
+                capeUpperRotX = 0.06 + airFlare + Math.sin(elapsed * 2.4) * 0.035;
+                capeLowerRotX = 0.04 + airFlare * 0.5 + Math.sin(elapsed * 2.4 - 0.8) * 0.065;
+                capeUpperRotZ = Math.sin(elapsed * 1.5) * 0.025;
+            }
+
+            // Coat tail subtle secondary motion
+            if (rig.coatTails) {
+                rig.coatTails.forEach(tail => {
+                    tail.rotation.x = tail.userData.baseRotX - capeUpperRotX * 0.35;
+                });
+            }
+
+            // =========================================================
+            // 2. EYE BLINKING & OCCASIONAL DOUBLE-BLINK
+            // =========================================================
+            animState.blinkTimer -= delta;
+            if (animState.blinkTimer <= 0 && !animState.isBlinking) {
+                animState.isBlinking = true;
+                animState.blinkProgress = 0;
+                animState.doubleBlinkQueued = Math.random() < 0.28;
+            }
+            if (animState.isBlinking) {
+                animState.blinkProgress += delta * 10.5;
+                const scaleY = Math.max(0.06, Math.abs(Math.cos(animState.blinkProgress * Math.PI)));
+                rig.leftEye.scale.y = scaleY;
+                rig.rightEye.scale.y = scaleY;
+                if (animState.blinkProgress >= 1.0) {
+                    animState.isBlinking = false;
+                    rig.leftEye.scale.y = 1.0;
+                    rig.rightEye.scale.y = 1.0;
+                    if (animState.doubleBlinkQueued) {
+                        animState.doubleBlinkQueued = false;
+                        animState.blinkTimer = 0.14;
+                    } else {
+                        animState.blinkTimer = 2.3 + Math.random() * 3.0;
+                    }
+                }
+            }
+
+            // =========================================================
+            // 3. CURSOR LOOK-AT HEAD TRACKING
+            // =========================================================
+            const localTarget = rootGroup.worldToLocal(worldCursorTarget.clone());
+            const desiredYaw = THREE.MathUtils.clamp(Math.atan2(localTarget.x, Math.max(1.5, localTarget.z)) * 0.52, -0.48, 0.48);
+            const desiredPitch = THREE.MathUtils.clamp(-(localTarget.y - 3.4) * 0.085, -0.24, 0.24);
+
+            // =========================================================
+            // 4. ACTIVE EMOTES & TACTILE REACTIONS (1-6 + Pokes)
+            // =========================================================
+            let emoteHeadRoll = Math.sin(elapsed * 1.1) * 0.035;
+            let emoteHeadPitch = 0;
+            let emoteHeadYaw = 0;
+            let leftBrowOffset = 0, rightBrowOffset = 0;
+            let leftBrowTilt = 0, rightBrowTilt = 0;
+
+            if (animState.emoteTimer > 0) {
+                animState.emoteTimer -= delta;
+                const progress = 1.0 - Math.max(0, animState.emoteTimer / animState.emoteDuration);
+                const env = Math.sin(progress * Math.PI); // Smooth 0 -> 1 -> 0 envelope
+
+                if (animState.activeEmote === 'SMUG') {
+                    emoteHeadRoll = 0.18 * env;
+                    emoteHeadYaw = -0.20 * env;
+                    rightBrowOffset = 0.07 * env;
+                    rightBrowTilt = -0.14 * env;
+                    leftShoulderRotZ = 0.08 * env;
+                    rightShoulderRotZ = -0.08 * env;
+                } else if (animState.activeEmote === 'LAUGH') {
+                    const laughBounce = Math.abs(Math.sin(progress * Math.PI * 7));
+                    emoteHeadPitch = -0.16 * env - laughBounce * 0.09;
+                    pelvisY += laughBounce * 0.07;
+                    torsoRotX -= 0.08 * env;
+                    leftShoulderRotZ = 0.10 * env + laughBounce * 0.06;
+                    rightShoulderRotZ = -0.10 * env - laughBounce * 0.06;
+                    capeUpperRotX += 0.28 * env;
+                    rightBrowOffset = 0.05 * env;
+                    leftBrowOffset = 0.05 * env;
+                } else if (animState.activeEmote === 'MAGIC') {
+                    // Uncrosses right arm dramatically & presents glowing Asgardian Dagger!
+                    rig.daggerGroup.visible = env > 0.15;
+                    rig.runeRingGroup.visible = env > 0.15;
+
+                    rightShoulderRotX = -0.45 * env;
+                    rightShoulderRotZ = -0.28 * env;
+                    rightForearmPosX = 0.28 * env;
+                    rightForearmPosY = 0.18 * env;
+                    rightForearmRotZ = 0.35 * env;
+                    rightForearmRotX = -0.25 * env;
+
+                    leftForearmPosX = -0.10 * env;
+                    torsoRotY = -0.18 * env;
+                    emoteHeadYaw = 0.16 * env;
+                    emoteHeadPitch = -0.08 * env;
+                    capeUpperRotX += 0.32 * env;
+                    rightBrowOffset = 0.06 * env;
+                } else if (animState.activeEmote === 'TELEPORT') {
+                    // Phase 1: Dissolve/shrink -> Midpoint: Blink to new arena spot -> Phase 2: Superhero/Rogue landing
+                    if (progress < 0.45) {
+                        const shrink = 1.0 - (progress / 0.45) * 0.85;
+                        rootGroup.scale.set(shrink, 1.0 + (1.0 - shrink) * 0.5, shrink);
+                        torsoRotY = progress * 10;
+                    } else {
+                        if (animState.teleportPhase === 0) {
+                            animState.teleportPhase = 1;
+                            rootGroup.position.copy(animState.teleportDest);
+                            spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 38, 1.6);
+                        }
+                        const grow = Math.min(1.0, (progress - 0.45) / 0.35);
+                        rootGroup.scale.set(0.15 + grow * 0.85, 0.15 + grow * 0.85, 0.15 + grow * 0.85);
+                        const landCrouch = Math.sin(Math.min(1, (progress - 0.45) / 0.55) * Math.PI);
+                        pelvisY -= landCrouch * 0.22;
+                        leftKneeRotX += landCrouch * 0.45;
+                        rightKneeRotX += landCrouch * 0.45;
+                        capeUpperRotX += landCrouch * 0.45;
+                    }
+                } else if (animState.activeEmote === 'BOW') {
+                    // Theatrical Asgardian Bow with wide cape flare
+                    torsoRotX += 0.44 * env;
+                    emoteHeadPitch = -0.22 * env;
+                    leftForearmPosX = -0.24 * env;
+                    rightForearmPosX = 0.26 * env;
+                    rightShoulderRotZ = -0.32 * env;
+                    capeUpperRotX += 0.52 * env;
+                    capeLowerRotX += 0.35 * env;
+                } else if (animState.activeEmote === 'PROUD') {
+                    // Royal Chest Puff & Chin Up
+                    torsoRotX -= 0.14 * env;
+                    torsoScaleY += 0.05 * env;
+                    emoteHeadPitch = -0.18 * env;
+                    armsPosY += 0.06 * env;
+                    capeUpperRotX += 0.22 * env;
+                    leftBrowOffset = 0.05 * env;
+                    rightBrowOffset = 0.05 * env;
+                } else if (animState.activeEmote === 'POKE_HORNS') {
+                    const shake = Math.sin(progress * Math.PI * 6) * (1 - progress);
+                    emoteHeadRoll = shake * 0.24;
+                    emoteHeadPitch = -0.10 * env;
+                    leftBrowTilt = -0.22 * env;
+                    rightBrowTilt = 0.22 * env;
+                } else if (animState.activeEmote === 'POKE_FACE') {
+                    const squish = Math.sin(progress * Math.PI * 4) * (1 - progress);
+                    rig.headPivot.scale.set(1 + squish * 0.08, 1 - squish * 0.07, 1 + squish * 0.08);
+                    emoteHeadRoll = -0.16 * env;
+                    rightBrowOffset = 0.07 * env;
+                } else if (animState.activeEmote === 'POKE_CAPE') {
+                    torsoRotY = Math.sin(progress * Math.PI) * 0.85;
+                    emoteHeadYaw = Math.sin(progress * Math.PI) * 0.45;
+                    capeUpperRotX += 0.48 * env;
+                    capeUpperRotZ = Math.sin(progress * Math.PI * 5) * 0.25;
+                } else if (animState.activeEmote === 'POKE_TORSO') {
+                    rig.daggerGroup.visible = env > 0.2;
+                    torsoRotX -= 0.12 * env;
+                    rightForearmPosX = 0.22 * env;
+                    rightForearmPosY = 0.12 * env;
+                }
+            } else {
+                animState.activeEmote = 'IDLE';
+                rig.daggerGroup.visible = false;
+                rig.headPivot.scale.set(1, 1, 1);
+            }
+
+            // Power Aura from Absorbed Tesseract Orb
+            if (animState.powerAuraTimer > 0) {
+                animState.powerAuraTimer -= delta;
+                rig.runeRingGroup.visible = true;
+                if (Math.random() < 0.35) {
+                    spawnMagicBurst(rootGroup.position.clone().add(new THREE.Vector3(0, 0.4, 0)), 1, 0.9, 'TESSERACT');
+                }
+            } else if (animState.activeEmote !== 'MAGIC') {
+                rig.runeRingGroup.visible = false;
+            }
+
+            // Rotate active Asgardian Rune Ring on the ground
+            if (rig.runeRingGroup.visible) {
+                animState.magicRingAngle += delta * 2.2;
+                rig.runeRingGroup.rotation.y = animState.magicRingAngle;
+            }
+
+            // Talking Head-Bob & Arm Gesture when Speech Bubble is active
+            if (animState.isTalking) {
+                animState.talkTimer += delta * 17;
+                emoteHeadPitch += Math.sin(animState.talkTimer) * 0.065;
+                emoteHeadRoll += Math.cos(animState.talkTimer * 0.5) * 0.04;
+                armsPosY += Math.abs(Math.sin(animState.talkTimer * 0.5)) * 0.035;
+            }
+
+            // =========================================================
+            // 5. APPLY SMOOTH INTERPOLATION TO ALL HIERARCHICAL PIVOTS
+            // =========================================================
+            const lerpFast = Math.min(1, delta * 12);
+            const lerpMed = Math.min(1, delta * 9);
+
+            rig.pelvisPivot.position.y += (pelvisY - rig.pelvisPivot.position.y) * lerpFast;
+            rig.pelvisPivot.position.z += (pelvisZ - rig.pelvisPivot.position.z) * lerpFast;
+            rig.pelvisPivot.rotation.y += (pelvisRotY - rig.pelvisPivot.rotation.y) * lerpFast;
+            rig.pelvisPivot.rotation.z += (pelvisRotZ - rig.pelvisPivot.rotation.z) * lerpFast;
+
+            rig.torsoPivot.rotation.x += (torsoRotX - rig.torsoPivot.rotation.x) * lerpFast;
+            rig.torsoPivot.rotation.y += (torsoRotY - rig.torsoPivot.rotation.y) * lerpFast;
+            rig.torsoPivot.rotation.z += (torsoRotZ - rig.torsoPivot.rotation.z) * lerpFast;
+            rig.torsoPivot.scale.y += (torsoScaleY - rig.torsoPivot.scale.y) * lerpFast;
+
+            rig.leftHip.rotation.x += (leftHipRotX - rig.leftHip.rotation.x) * lerpFast;
+            rig.leftKnee.rotation.x += (leftKneeRotX - rig.leftKnee.rotation.x) * lerpFast;
+            rig.rightHip.rotation.x += (rightHipRotX - rig.rightHip.rotation.x) * lerpFast;
+            rig.rightKnee.rotation.x += (rightKneeRotX - rig.rightKnee.rotation.x) * lerpFast;
+
+            rig.leftShoulder.rotation.x += (leftShoulderRotX - rig.leftShoulder.rotation.x) * lerpMed;
+            rig.leftShoulder.rotation.z += (leftShoulderRotZ - rig.leftShoulder.rotation.z) * lerpMed;
+            rig.rightShoulder.rotation.x += (rightShoulderRotX - rig.rightShoulder.rotation.x) * lerpMed;
+            rig.rightShoulder.rotation.z += (rightShoulderRotZ - rig.rightShoulder.rotation.z) * lerpMed;
+
+            rig.armsCrossedPivot.position.y += (armsPosY - rig.armsCrossedPivot.position.y) * lerpMed;
+            rig.armsCrossedPivot.rotation.x += (armsRotX - rig.armsCrossedPivot.rotation.x) * lerpMed;
+            rig.armsCrossedPivot.rotation.y += (armsRotY - rig.armsCrossedPivot.rotation.y) * lerpMed;
+
+            rig.leftForearmGroup.position.x += (leftForearmPosX - rig.leftForearmGroup.position.x) * lerpMed;
+            rig.leftForearmGroup.rotation.z += (leftForearmRotZ - rig.leftForearmGroup.rotation.z) * lerpMed;
+
+            rig.rightForearmGroup.position.x += (rightForearmPosX - rig.rightForearmGroup.position.x) * lerpMed;
+            rig.rightForearmGroup.position.y += (rightForearmPosY - rig.rightForearmGroup.position.y) * lerpMed;
+            rig.rightForearmGroup.rotation.x += (rightForearmRotX - rig.rightForearmGroup.rotation.x) * lerpMed;
+            rig.rightForearmGroup.rotation.z += (rightForearmRotZ - rig.rightForearmGroup.rotation.z) * lerpMed;
+
+            rig.capeUpperPivot.rotation.x += (capeUpperRotX - rig.capeUpperPivot.rotation.x) * lerpMed;
+            rig.capeUpperPivot.rotation.z += (capeUpperRotZ - rig.capeUpperPivot.rotation.z) * lerpMed;
+            rig.capeLowerPivot.rotation.x += (capeLowerRotX - rig.capeLowerPivot.rotation.x) * lerpMed;
+
+            rig.headPivot.rotation.y += ((desiredYaw + emoteHeadYaw) - rig.headPivot.rotation.y) * lerpMed;
+            rig.headPivot.rotation.x += ((desiredPitch + emoteHeadPitch) - rig.headPivot.rotation.x) * lerpMed;
+            rig.headPivot.rotation.z += (emoteHeadRoll - rig.headPivot.rotation.z) * lerpMed;
+
+            // Eyebrows
+            rig.leftBrow.position.y += ((rig.leftBrow.userData.baseY + leftBrowOffset) - rig.leftBrow.position.y) * lerpFast;
+            rig.leftBrow.rotation.z += ((rig.leftBrow.userData.baseRotZ + leftBrowTilt) - rig.leftBrow.rotation.z) * lerpFast;
+            rig.rightBrow.position.y += ((rig.rightBrow.userData.baseY + rightBrowOffset) - rig.rightBrow.position.y) * lerpFast;
+            rig.rightBrow.rotation.z += ((rig.rightBrow.userData.baseRotZ + rightBrowTilt) - rig.rightBrow.rotation.z) * lerpFast;
+
+            // Hover Aura Rim Glow Microinteraction
+            const targetGlow = (hoveredZone || animState.powerAuraTimer > 0) ? 0.38 : 0.0;
+            animState.hoverGlow += (targetGlow - animState.hoverGlow) * lerpMed;
+            rig.goldMat.emissiveIntensity = animState.hoverGlow;
+            rig.capeGreenMat.emissiveIntensity = animState.hoverGlow * 0.85;
+        }
+
+        /**
+         * Update Magic Particles & Project Speech Bubble to 2D Screen Coordinates
+         */
+        function updateParticlesAndSpeechBubble(delta) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life += delta;
+                if (p.life >= p.maxLife) {
+                    particleGroup.remove(p.mesh);
+                    particles.splice(i, 1);
+                    continue;
+                }
+                p.mesh.position.addScaledVector(p.vel, delta);
+                p.vel.y -= 3.2 * delta;
+                p.mesh.rotation.x += p.rotSpeed * delta;
+                p.mesh.rotation.y += p.rotSpeed * delta;
+                const scale = 1.0 - (p.life / p.maxLife);
+                p.mesh.scale.setScalar(Math.max(0.01, scale));
+            }
+
+            const bubbleEl = document.getElementById('speech-bubble-container');
+            if (!bubbleEl.classList.contains('opacity-0') && rig.bubbleAnchor) {
+                const anchorWorld = new THREE.Vector3();
+                rig.bubbleAnchor.getWorldPosition(anchorWorld);
+                anchorWorld.project(camera);
+
+                const x = (anchorWorld.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(anchorWorld.y * 0.5) + 0.5) * window.innerHeight;
+
+                const clampedX = THREE.MathUtils.clamp(x, 160, window.innerWidth - 160);
+                const clampedY = THREE.MathUtils.clamp(y, 130, window.innerHeight - 130);
+
+                bubbleEl.style.left = `${clampedX}px`;
+                bubbleEl.style.top = `${clampedY}px`;
+            }
+        }
+
+        /**
+         * Initialize Scene, Studio Lighting, Stage, Orbs, and Multi-Zone Event Listeners
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+            scene.fog = new THREE.FogExp2(0x090d16, 0.024);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 4.4, 11.8);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 2.7, 0);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 4.5;
+            controls.maxDistance = 24;
+            controls.maxPolarAngle = Math.PI * 0.48;
+            controls.update();
+
+            // Three-Point Studio Lighting
+            const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x1e293b, 0.9);
+            hemiLight.position.set(0, 18, 0);
+            scene.add(hemiLight);
+
+            const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
+            keyLight.position.set(6.5, 11.5, 8.5);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 2048;
+            keyLight.shadow.mapSize.height = 2048;
+            keyLight.shadow.camera.near = 1;
+            keyLight.shadow.camera.far = 35;
+            const d = 13.5;
+            keyLight.shadow.camera.left = -d;
+            keyLight.shadow.camera.right = d;
+            keyLight.shadow.camera.top = d;
+            keyLight.shadow.camera.bottom = -d;
+            keyLight.shadow.bias = -0.0005;
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+            fillLight.position.set(-7.5, 5.5, 5.5);
+            scene.add(fillLight);
+
+            const rimLight = new THREE.DirectionalLight(0x10b981, 0.95);
+            rimLight.position.set(4.5, 7.5, -7.5);
+            scene.add(rimLight);
+
+            // Build Stage, Orbs, Particle Container & Loki Character
+            buildAsgardianStage();
+
+            particleGroup = new THREE.Group();
+            scene.add(particleGroup);
+
+            orbGroup = new THREE.Group();
+            scene.add(orbGroup);
+
+            rootGroup = buildLokiCharacter();
+            scene.add(rootGroup);
+
+            // Spawn one initial Tesseract Orb on the stage for immediate interaction
+            spawnChaosOrb(new THREE.Vector3(3.6, 0.65, 2.4));
+
+            // Pointer Move (Cursor Look-At, Zone Detection & Petting Helmet Microinteraction)
+            window.addEventListener('pointermove', (e) => {
+                mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+                raycaster.setFromCamera(mouseNDC, camera);
+
+                const lookPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -6);
+                const hitPoint = new THREE.Vector3();
+                if (raycaster.ray.intersectPlane(lookPlane, hitPoint)) {
+                    worldCursorTarget.copy(hitPoint);
+                }
+
+                const hits = raycaster.intersectObjects(rootGroup.children, true);
+                if (hits.length > 0) {
+                    hoveredZone = hits[0].object.userData.zone || 'TORSO';
+                    renderer.domElement.style.cursor = 'pointer';
+
+                    // Petting Helmet Microinteraction: moving cursor across his horns/helmet spawns gold sparkles & purrs
+                    if (hoveredZone === 'HORNS') {
+                        petAccumulator += Math.hypot(e.movementX || 0, e.movementY || 0);
+                        const now = performance.now();
+                        if (petAccumulator > 140 && now - lastPetSparkleTime > 260) {
+                            lastPetSparkleTime = now;
+                            petAccumulator = 0;
+                            spawnMagicBurst(hits[0].point, 6, 0.6, 'GOLD');
+                            soundFX.play('chuckle');
+                            if (animState.activeEmote === 'IDLE') {
+                                triggerEmote('SMUG');
+                            }
+                        }
+                    }
+                } else {
+                    hoveredZone = null;
+                    petAccumulator = 0;
+                    renderer.domElement.style.cursor = 'default';
+                }
+            });
+
+            // Pointer Down / Up (Multi-Zone Body Pokes, Orb Clicks, & Floor Waypoint Move)
+            renderer.domElement.addEventListener('pointerdown', (e) => {
+                pointerDownPos = { x: e.clientX, y: e.clientY };
+                soundFX.init();
+            });
+
+            renderer.domElement.addEventListener('pointerup', (e) => {
+                const dragDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+                if (dragDist > 6) return;
+
+                mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(mouseNDC, camera);
+
+                // 1. Check Multi-Zone Direct Body Clicks on Loki
+                const lokiHits = raycaster.intersectObjects(rootGroup.children, true);
+                if (lokiHits.length > 0) {
+                    const zone = lokiHits[0].object.userData.zone || 'TORSO';
+                    if (zone === 'HORNS') {
+                        triggerEmote('POKE_HORNS');
+                        showLokiSpeech("Careful with the horns, mortal! That is solid Asgardian gold you're tapping.", "SMUG");
+                    } else if (zone === 'FACE') {
+                        triggerEmote('POKE_FACE');
+                        showLokiSpeech("Did you just poke my cheek?! Even the God of Mischief has personal boundaries!", "LAUGH");
+                    } else if (zone === 'CAPE') {
+                        triggerEmote('POKE_CAPE');
+                        showLokiSpeech("Unhand the emerald cape! Do you know how hard it is to keep this weave dramatic?", "BOW");
+                    } else {
+                        triggerEmote('POKE_TORSO');
+                        showLokiSpeech("Test my patience again and you'll meet the sharp end of my Asgardian dagger!", "MAGIC");
+                    }
+                    return;
+                }
+
+                // 2. Check if User Clicked a Stage Tesseract Orb directly (Commands Loki to dash to it)
+                const orbHits = raycaster.intersectObjects(orbGroup.children, true);
+                if (orbHits.length > 0) {
+                    const targetOrb = orbHits[0].object.parent;
+                    moveState.targetPos = new THREE.Vector3(targetOrb.position.x, 0, targetOrb.position.z);
+                    targetRingGroup.position.set(targetOrb.position.x, 0, targetOrb.position.z);
+                    targetRingGroup.visible = true;
+                    showLokiSpeech("Ah, a Tesseract fragment! Stand back while I claim its power.", "SMUG");
+                    return;
+                }
+
+                // 3. Check Floor Click-to-Move
+                const floorHits = raycaster.intersectObject(floorMesh, false);
+                if (floorHits.length > 0) {
+                    const pt = floorHits[0].point;
+                    const distFromCenter = Math.hypot(pt.x, pt.z);
+                    if (distFromCenter <= moveState.arenaRadius) {
+                        moveState.targetPos = new THREE.Vector3(pt.x, 0, pt.z);
+                        targetRingGroup.position.set(pt.x, 0, pt.z);
+                        targetRingGroup.visible = true;
+                    }
+                }
+            });
+
+            // Keyboard Controls (WASD / Arrows / Shift Sprint / Space Jump / Hotkeys 1-6)
+            window.addEventListener('keydown', (e) => {
+                if (document.activeElement === document.getElementById('chat-input')) return;
+
+                if (e.key in moveState.keys) {
+                    moveState.keys[e.key] = true;
+                } else if (e.key.toLowerCase() in moveState.keys) {
+                    moveState.keys[e.key.toLowerCase()] = true;
+                }
+                if (e.key === 'Shift') moveState.keys.Shift = true;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    triggerJump();
+                }
+
+                // Number Hotkeys 1-6 for Action Emotes
+                const hotkeyMap = { '1': 'SMUG', '2': 'LAUGH', '3': 'MAGIC', '4': 'TELEPORT', '5': 'BOW', '6': 'PROUD' };
+                if (hotkeyMap[e.key]) {
+                    triggerEmote(hotkeyMap[e.key]);
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.key in moveState.keys) {
+                    moveState.keys[e.key] = false;
+                } else if (e.key.toLowerCase() in moveState.keys) {
+                    moveState.keys[e.key.toLowerCase()] = false;
+                }
+                if (e.key === 'Shift') moveState.keys.Shift = false;
+            });
+
+            // UI Buttons
+            document.getElementById('download-glb-btn').addEventListener('click', exportCharacterToGLB);
+
+            document.getElementById('spawn-orb-btn').addEventListener('click', () => {
+                spawnChaosOrb();
+                showToast("Spawned Tesseract Chaos Orb on stage!");
+            });
+
+            document.getElementById('toggle-sound-btn').addEventListener('click', () => {
+                soundFX.enabled = !soundFX.enabled;
+                document.getElementById('sound-icon').textContent = soundFX.enabled ? '🔊' : '🔇';
+                document.getElementById('sound-text').textContent = soundFX.enabled ? 'SFX: On' : 'SFX: Off';
+                if (soundFX.enabled) soundFX.play('chuckle');
+            });
+
+            document.getElementById('toggle-follow-btn').addEventListener('click', () => {
+                cameraFollow = !cameraFollow;
+                document.getElementById('follow-text').textContent = cameraFollow ? 'Cam: Follow' : 'Cam: Free';
+                document.getElementById('follow-icon').classList.toggle('text-emerald-400', cameraFollow);
+                document.getElementById('follow-icon').classList.toggle('text-slate-400', !cameraFollow);
+            });
+
+            document.getElementById('reset-cam-btn').addEventListener('click', () => {
+                moveState.targetPos = null;
+                targetRingGroup.visible = false;
+                rootGroup.position.set(0, 0, 0);
+                rootGroup.rotation.set(0, 0, 0);
+                camera.position.set(0, 4.4, 11.8);
+                controls.target.set(0, 2.7, 0);
+                controls.update();
+                spawnMagicBurst(new THREE.Vector3(0, 1.5, 0), 22, 1.2);
+                soundFX.play('teleportSnap');
+            });
+
+            document.querySelectorAll('.emote-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    triggerEmote(btn.getAttribute('data-emote'));
+                });
+            });
+
+            document.querySelectorAll('.quick-chat-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const prompt = btn.getAttribute('data-prompt');
+                    document.getElementById('chat-input').value = '';
+                    askLoki(prompt);
+                });
+            });
+
+            document.getElementById('chat-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('chat-input');
+                const msg = input.value;
+                if (msg.trim()) {
+                    input.value = '';
+                    askLoki(msg);
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Initial Greeting
+            setTimeout(() => {
+                showLokiSpeech("At last, an audience! Tap my horns, drop a Tesseract, or press 1–6 to witness true Asgardian theatricality.", "SMUG");
+            }, 900);
+        }
+
+        /**
+         * Main Render & Animation Loop
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.elapsedTime;
+
+            updateCharacterMovement(delta, elapsed);
+            updateCharacterAnimations(delta, elapsed);
+            updateParticlesAndSpeechBubble(delta);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+<a href="https://github.com/anubhab-cloud" style="position:fixed;left:1rem;bottom:1rem;z-index:50;color:#fcd34d;background:#111827;padding:.45rem .7rem;border-radius:.5rem">GitHub profile</a>
+</body>
+</html>
